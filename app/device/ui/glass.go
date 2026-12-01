@@ -18,7 +18,7 @@ import (
 // einem langsamen Pi die letzten Millisekunden.
 
 // solid ist "Transparenz reduzieren", tint die Tönung von 0 (klar) bis 1
-// (getönt); beides gesetzt von ApplyTheme.
+// (getönt); beides aus den Einstellungen des Kiosks, gesetzt von theme.
 var (
 	solid bool
 	tint  float32 = defaultTint

@@ -1,8 +1,11 @@
-// Command gift-app ist die Oberfläche des Fotodruckers auf dem Touchscreen.
+// Command gift-app ist die Oberfläche des Fotodruckers auf dem Touchscreen,
+// im Kiosk von gift: Statusleiste, Kontrollzentrum, Home-Bildschirm und Dock
+// mit Fotos, Drucken und Aufträgen, die Einstellungen des Geräts.
 //
-// Sie startet immer im Heimbetrieb: Mediathek, Druck-Studio, Einstellungen.
-// Aus den Einstellungen oder vom Home-Bildschirm lässt sich der Kiosk für
-// eine Feier starten; er gilt bis zum nächsten Neustart des Geräts.
+// Sie startet immer im Heimbetrieb. Vom Home-Bildschirm, aus dem
+// Kontrollzentrum oder den Einstellungen lässt sich der Kiosk für eine
+// Feier starten; er läuft im geführten Zugriff und gilt bis zum nächsten
+// Neustart des Geräts.
 //
 // Gezeichnet wird mit gift direkt auf die GPU, ohne Browser. Konfiguriert
 // wird über die Umgebung, siehe [cfgdevice.OptionsFromEnv]. Zum Ausprobieren
@@ -19,6 +22,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strconv"
 	"syscall"
 
@@ -28,7 +32,9 @@ import (
 	"github.com/worldiety/gift/asset/turbojpeg"
 	backend "github.com/worldiety/gift/backend/ebiten"
 	"github.com/worldiety/gift/font/inter"
+	"github.com/worldiety/gift/kiosk"
 	"github.com/worldiety/gift/ui"
+	"golang.org/x/text/language"
 
 	cfgdevice "github.com/torbenschinke/eventprint/app/device/cfg"
 	uidevice "github.com/torbenschinke/eventprint/app/device/ui"
@@ -83,10 +89,7 @@ func run() error {
 		slog.Warn("libheif nicht gefunden, HEIC-Fotos werden abgelehnt")
 	}
 
-	var face *uidevice.App
-	app := gift.New(gift.Options{Root: func(c *gift.Context) gift.View { return face.Root(c) }})
-	face = uidevice.New(dev, app)
-	xgift.Install(app)
+	face := uidevice.New(dev)
 
 	// Die Oberfläche bemisst sich selbst nach dem Bildschirm, siehe
 	// app/device/ui/display.go. Die Panelgröße in Millimetern kennt nur X11.
@@ -98,60 +101,93 @@ func run() error {
 		face.SetScale(float32(v))
 	}
 
-	pipe := asset.NewPipeline(asset.Config{
-		Deliver: app.Post,
-		Disk:    asset.DiskCacheConfig{Dir: filepath.Join(opts.CacheDir, "thumbnails"), Budget: 1 << 30},
-	})
+	var (
+		app  *gift.App
+		pipe *asset.Pipeline
+	)
 	defer func() {
-		pipe.Close()
-		app.DrainPosts()
+		if pipe != nil {
+			pipe.Close()
+			app.DrainPosts()
+		}
 	}()
-	ui.SetImagePipeline(pipe)
-
-	// Die Bildschirmtastatur ist die einzige Tastatur, die es an der Box
-	// gibt.
-	ui.SetOnScreenKeyboard(app, true)
-	face.ApplyTheme()
 
 	width, height := 1280, 720
 	if w, h, ok := parseSize(*size); ok {
 		width, height = w, h
 	}
 
+	// Die Box startet eventprint über ihre eigene Sitzung (deploy/kiosk) im
+	// Vollbild; der Kiosk von gift liefert den Rahmen: Statusleiste,
+	// Kontrollzentrum, Dock, Einstellungen und den geführten Zugriff der
+	// Feier.
 	if !*window {
 		eb.SetFullscreen(true)
 		eb.SetCursorMode(eb.CursorModeHidden)
 	}
 
-	return backend.Run(app, backend.Config{
-		Title:  "eventprint",
-		Width:  width,
-		Height: height,
-		Logger: logger,
+	return kiosk.Run(face.Kiosk(kiosk.Config{
+		Name:     "eventprint",
+		Title:    "eventprint",
+		Version:  version(),
+		Language: language.German,
+		DataDir:  opts.DataDir,
+		Width:    width,
+		Height:   height,
+		Start: func(a *gift.App) {
+			app = a
+			xgift.Install(app)
 
-		// Eine Box, die den Abend über wartet, soll nicht heiß werden.
-		IdleTPS:    idleTPS(),
-		IdleFrames: 120,
+			pipe = asset.NewPipeline(asset.Config{
+				Deliver: app.Post,
+				Disk:    asset.DiskCacheConfig{Dir: filepath.Join(opts.CacheDir, "thumbnails"), Budget: 1 << 30},
+			})
+			ui.SetImagePipeline(pipe)
 
-		// Nur zeichnen, wenn sich etwas ändert. Ohne das zeichnet die Box
-		// auch im Leerlauf sechzigmal in der Sekunde das ganze Bild, und im
-		// geschlossenen Gehäuse wird der Pi heiß.
-		DrawOnDemand: os.Getenv("EVENTPRINT_DRAW_ALWAYS") == "",
-
-		// Direkt ins Bild statt über einen Zwischenpuffer: Auf dem Pi spart
-		// das bei Full-HD ein Drittel jedes Bildes. Siehe
-		// backend.Config.DirectToScreen.
-		DirectToScreen: os.Getenv("EVENTPRINT_NO_DIRECT") == "",
-		OnUpdate: func() error {
-			if ctx.Err() != nil {
-				return backend.Terminate
-			}
-
-			face.Fit(app.Viewport(), app.Density())
-
-			return nil
+			// Die Bildschirmtastatur ist die einzige Tastatur, die es an der
+			// Box gibt.
+			ui.SetOnScreenKeyboard(app, true)
 		},
-	})
+		Window: func(c *backend.Config) {
+			c.Logger = logger
+
+			// Eine Box, die den Abend über wartet, soll nicht heiß werden.
+			c.IdleTPS = idleTPS()
+			c.IdleFrames = 120
+
+			// Nur zeichnen, wenn sich etwas ändert. Ohne das zeichnet die Box
+			// auch im Leerlauf sechzigmal in der Sekunde das ganze Bild, und im
+			// geschlossenen Gehäuse wird der Pi heiß.
+			c.DrawOnDemand = os.Getenv("EVENTPRINT_DRAW_ALWAYS") == ""
+
+			// Direkt ins Bild statt über einen Zwischenpuffer: Auf dem Pi spart
+			// das bei Full-HD ein Drittel jedes Bildes. Siehe
+			// backend.Config.DirectToScreen.
+			c.DirectToScreen = os.Getenv("EVENTPRINT_NO_DIRECT") == ""
+			c.OnUpdate = func() error {
+				if ctx.Err() != nil {
+					return backend.Terminate
+				}
+
+				face.Fit(app.Viewport(), app.Density())
+
+				return nil
+			}
+		},
+	}))
+}
+
+// version ist der Stand des Programms, wie ihn der Bau aus git kennt.
+func version() string {
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		for _, kv := range bi.Settings {
+			if kv.Key == "vcs.revision" && len(kv.Value) >= 7 {
+				return kv.Value[:7]
+			}
+		}
+	}
+
+	return "unbekannt"
 }
 
 // idleTPS ist die Taktrate im Leerlauf. gift liest Berührungen nur im Takt;

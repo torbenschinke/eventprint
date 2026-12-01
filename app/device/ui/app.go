@@ -1,7 +1,6 @@
 package uidevice
 
 import (
-	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -9,44 +8,53 @@ import (
 	"github.com/worldiety/gift"
 	"github.com/worldiety/gift/asset"
 	"github.com/worldiety/gift/geom"
+	"github.com/worldiety/gift/icon/outline"
+	"github.com/worldiety/gift/kiosk"
 	"github.com/worldiety/gift/ui"
 
+	"github.com/torbenschinke/eventprint/app/device"
 	cfgdevice "github.com/torbenschinke/eventprint/app/device/cfg"
 	"github.com/torbenschinke/eventprint/app/photo"
 	"github.com/torbenschinke/eventprint/app/printing"
 	"github.com/torbenschinke/eventprint/pkg/xgift"
 )
 
-// Screen ist ein Bildschirm des Heimbetriebs.
-type Screen int
-
+// Die Apps im Dock, in dieser Reihenfolge, und die Feier, die nicht im Dock
+// steht: Sie läuft im geführten Zugriff des Kiosks.
 const (
-	ScreenHome Screen = iota
-	ScreenLibrary
-	ScreenStudio
-	ScreenJobs
-	ScreenSettings
+	appLibrary = iota
+	appStudio
+	appJobs
+	appParty
 )
 
-// Sheet ist ein Dialog über dem aktuellen Bildschirm.
+// Die Seiten von eventprint in den Einstellungen des Kiosks.
+const (
+	pagePrinter = iota
+	pageUpload
+	pageSources
+	pageParty
+	pageStorage
+)
+
+// Sheet ist ein Dialog über dem ganzen Bildschirm.
 type Sheet int
 
 const (
 	SheetNone Sheet = iota
 	SheetKioskStart
 	SheetPrinting
-	SheetPin
 	SheetOperator
 	SheetKioskPrint
 	SheetExport
 	SheetConfirmDelete
-	SheetWifiPassword
 )
 
-// App ist die Oberfläche. Ihre Felder gehören dem UI-Thread.
+// App ist die Oberfläche: Home-Bildschirm, Apps, Einstellungsseiten und
+// Dialoge im Rahmen des Kiosks von gift. Ihre Felder gehören dem UI-Thread.
 type App struct {
-	dev  *cfgdevice.Device
-	gapp *gift.App
+	dev *cfgdevice.Device
+	k   *kiosk.Kiosk
 
 	// selected ist die Auswahl in der Mediathek, studio die Fotos im
 	// Druck-Studio. Beides sind Listen und damit keine gift-Zustände; eine
@@ -70,29 +78,23 @@ type App struct {
 
 	galleries map[string]*ui.Gallery
 	filled    map[string]any
-	gate      *xgift.TapGate
 
-	tickOnce sync.Once
-	st       *states
+	tickOnce, resumeOnce sync.Once
+	st                   *states
 
 	// screen ist die Bemessung, nach der zuletzt aufgebaut wurde.
 	screen display
 
 	// dark ist das Erscheinungsbild, in dem zuletzt aufgebaut wurde.
 	dark bool
-
-	// nav merkt sich, woher der aktuelle Bildschirm kam, damit der Wechsel
-	// als Bewegung in die richtige Richtung erscheint.
-	nav struct{ current, previous Screen }
 }
 
 // states sind die Zustände, die mehrere Bildschirme lesen. Sie entstehen in
-// der Wurzel und werden als Zeiger weitergereicht, damit jeder Bildschirm nur
-// die abonniert, die er wirklich liest.
+// der Wurzel des Kiosks und werden als Zeiger weitergereicht, damit jeder
+// Bildschirm nur die abonniert, die er wirklich liest.
 type states struct {
 	tick      *gift.State[int]
 	mode      *gift.State[int]
-	screen    *gift.State[Screen]
 	sheet     *gift.State[Sheet]
 	message   *gift.State[string]
 	selection *gift.State[int]
@@ -107,40 +109,120 @@ type states struct {
 	active    *gift.State[int]
 	studioTab *gift.State[int]
 
-	batch    *gift.State[printing.BatchID]
-	settings *gift.State[int]
-	pin      *gift.State[string]
+	batch *gift.State[printing.BatchID]
 
 	kioskPhoto    *gift.State[photo.ID]
 	kioskTemplate *gift.State[printing.TemplateID]
 	kioskCopies   *gift.State[int]
 
-	wifiSSID *gift.State[string]
-
-	// settingsOpen sagt auf kleinen Panels, ob in den Einstellungen das
-	// Detail vorne liegt. Es steht hier und nicht in den Einstellungen
-	// selbst, damit andere Bildschirme direkt in einen Abschnitt springen
-	// können.
-	settingsOpen *gift.State[bool]
-
-	// fit zählt die Wechsel der Bemessung; jeder baut alles neu auf.
+	// fit zählt die Wechsel der Bemessung und des Erscheinungsbildes; wer
+	// Größen in Bildschirmpunkten rechnet, liest ihn und baut neu auf.
 	fit *gift.State[int]
 }
 
 // New erzeugt die Oberfläche über dem verdrahteten Gerät.
-func New(dev *cfgdevice.Device, gapp *gift.App) *App {
+func New(dev *cfgdevice.Device) *App {
 	return &App{
 		dev:       dev,
-		gapp:      gapp,
 		galleries: map[string]*ui.Gallery{},
-		gate:      xgift.NewTapGate(5, 2*time.Second),
 	}
 }
 
-// SetApp verbindet die Oberfläche mit der gift-Anwendung, wenn diese erst
-// nach ihr entsteht – etwa in einem Test, dessen Harness die Anwendung
-// selbst anlegt.
-func (a *App) SetApp(gapp *gift.App) { a.gapp = gapp }
+// Kiosk ergänzt cfg um alles, was eventprint im Kiosk zeigt: den
+// Home-Bildschirm, die Apps, die Statusleiste, das Kontrollzentrum, die
+// Seiten der Einstellungen und die Dialoge.
+func (a *App) Kiosk(cfg kiosk.Config) kiosk.Config {
+	cfg.Home = func(ctx *gift.Context, k *kiosk.Kiosk) gift.View { return a.homeScreen(ctx, a.st) }
+	cfg.Wallpaper = func(ctx *gift.Context, k *kiosk.Kiosk) gift.View { return a.wallpaper(ctx, a.st) }
+	cfg.Apps = []kiosk.App{
+		appLibrary: {Title: "Fotos", Icon: outline.Image, Tint: ui.RGB(0xE8, 0x59, 0x0C), View: a.appView(ui.ColorSurface, a.library)},
+		appStudio:  {Title: "Drucken", Icon: outline.Printer, Tint: blue, View: a.appView(ui.ColorClear, a.studioScreen)},
+		appJobs:    {Title: "Aufträge", Icon: outline.List, Tint: green, View: a.appView(ui.ColorBackground, a.jobsScreen)},
+		appParty:   {Title: "Feier", Hidden: true, Dark: true, View: a.appView(kioskBg, a.partyScreen)},
+	}
+	cfg.Status = a.statusItems
+	cfg.Controls = []kiosk.Control{
+		{Title: "Feier starten", Icon: outline.WandMagicSparkles, Tint: pink, Action: func(k *kiosk.Kiosk) {
+			k.ShowControlCenter(false)
+			a.openSheet(SheetKioskStart)
+		}},
+		// Im geführten Zugriff, hinter der Betreuer-PIN: Papier, Aufträge
+		// und USB-Stick, ohne die Feier zu beenden.
+		{Title: "Betreuung", Icon: outline.Users, Tint: amber, Guided: true, Action: func(*kiosk.Kiosk) {
+			a.openSheet(SheetOperator)
+		}},
+	}
+	cfg.Pages = []kiosk.Page{
+		pagePrinter: {Title: "Drucker & Papier", Icon: outline.Printer, Tint: grey, View: a.page(a.printerSettings)},
+		pageUpload:  {Title: "Handy-Upload", Icon: outline.MobilePhone, Tint: green, View: a.page(a.uploadSettings)},
+		pageSources: {Title: "Konten & Quellen", Icon: outline.CloudArrowUp, Tint: purple, View: a.page(a.sourceSettings)},
+		pageParty:   {Title: "Kiosk-Modus", Icon: outline.WandMagicSparkles, Tint: pink, View: a.page(a.kioskSettings)},
+		pageStorage: {Title: "Speicher & USB", Icon: outline.ArchiveArrowDown, Tint: grey, View: a.page(func(ctx *gift.Context, st *states, s device.Settings, _ func(func(*device.Settings))) gift.View {
+			return a.storageSettings(ctx, st, s)
+		})},
+	}
+	cfg.Root = a.root
+	cfg.Overlay = a.overlay
+	cfg.Theme = a.theme
+
+	return cfg
+}
+
+// appView ist eine App auf ihrer eigenen Fläche.
+func (a *App) appView(bg ui.Color, view func(ctx *gift.Context, st *states) gift.View) func(ctx *gift.Context, k *kiosk.Kiosk) gift.View {
+	return func(ctx *gift.Context, k *kiosk.Kiosk) gift.View {
+		ctx.Read(a.st.fit)
+		return ui.VStack(grow(view(ctx, a.st))).Background(bg)
+	}
+}
+
+// root legt die gemeinsamen Zustände an. Der Kiosk ruft es bei jedem Aufbau
+// seiner Wurzel; die Zustände entstehen nur beim ersten.
+func (a *App) root(ctx *gift.Context, k *kiosk.Kiosk) {
+	a.k = k
+	a.st = &states{
+		tick:          ctx.State("tick", 0),
+		mode:          ctx.State("mode", 0),
+		sheet:         ctx.State("sheet", SheetNone),
+		message:       ctx.State("message", ""),
+		selection:     ctx.State("selection", 0),
+		photos:        ctx.State("photos", 0),
+		libScope:      ctx.State("libScope", photo.ScopeInbox),
+		libEvent:      ctx.State("libEvent", photo.EventID("")),
+		libSource:     ctx.State("libSource", ""),
+		layout:        ctx.State("layout", printing.DefaultLayout()),
+		copies:        ctx.State("copies", 1),
+		active:        ctx.State("active", 0),
+		studioTab:     ctx.State("studioTab", 0),
+		batch:         ctx.State("batch", printing.BatchID("")),
+		kioskPhoto:    ctx.State("kioskPhoto", photo.ID("")),
+		kioskTemplate: ctx.State("kioskTemplate", printing.TemplatePolaroid),
+		kioskCopies:   ctx.State("kioskCopies", 1),
+		fit:           ctx.State("fit", 0),
+	}
+	a.startTicker(a.st)
+
+	// Läuft die Feier noch, weil nur das Programm neu gestartet ist und
+	// nicht die Box, geht es gleich in den geführten Zugriff.
+	a.resumeOnce.Do(func() { xgift.Post(a.resumeParty) })
+}
+
+// overlay ist die Ebene von eventprint über dem ganzen Bildschirm: der
+// Dialog, falls einer offen ist, und der letzte Hinweis.
+func (a *App) overlay(ctx *gift.Context, k *kiosk.Kiosk) gift.View {
+	st := a.st
+	ctx.Read(st.sheet)
+	ctx.Read(st.fit)
+
+	return ui.Modal(
+		ui.ZStack(xgift.Fill(ui.Box()), gift.Component("toast", func(ctx *gift.Context) gift.View { return a.toast(ctx, st) })).Align(geom.Bottom),
+		gift.Component("sheet", func(ctx *gift.Context) gift.View { return a.sheetView(ctx, st) }),
+	).
+		Presented(st.sheet.Get() != SheetNone).
+		OnDismiss(func() { a.dismissSheet() }).
+		// Abdunkeln statt aufhellen, auch im dunklen Erscheinungsbild.
+		Scrim(ui.RGBA(0, 0, 0, 110))
+}
 
 // SetScale gibt die Vergrößerung fest vor, statt sie aus dem Bildschirm zu
 // bemessen. Für Bildschirme, die ihre Größe falsch melden.
@@ -186,139 +268,43 @@ func (a *App) apply(d display) {
 	}
 
 	slog.Info("display", "fit", d.String())
+	a.rebuild()
+}
+
+// rebuild baut alles neu auf, was Größen in Bildschirmpunkten rechnet:
+// Galerien und ihre Füllung hängen an Kachelgrößen.
+func (a *App) rebuild() {
 	if a.st == nil {
 		return
 	}
 
-	// Galerien und ihre Füllung hängen an Kachelgrößen in Bildschirmpunkten.
 	a.galleries = map[string]*ui.Gallery{}
 	a.filled = map[string]any{}
 	a.st.fit.Set(a.st.fit.Get() + 1)
 }
 
-// ApplyTheme setzt das Erscheinungsbild passend zur Betriebsart und zur
-// Einstellung hell, dunkel oder automatisch.
-func (a *App) ApplyTheme() {
-	a.dark = a.wantDark()
-	solid, tint = a.wantSolid(), a.wantTint()
-	setPalette(a.dark)
+// theme ist das Erscheinungsbild, das der Kiosk für hell oder dunkel
+// einsetzt. Die Feier ist immer dunkel und in ihrer Farbe: Feiern sind
+// abends, und ein heller Bildschirm blendet im gedämpften Licht. Glas und
+// "Transparenz reduzieren" kommen aus den Einstellungen des Kiosks.
+func (a *App) theme(k *kiosk.Kiosk, dark bool) ui.Theme {
+	look := k.Appearance(nil)
+	solid, tint = look.ReduceTransparency, look.Glass
 
-	if a.gapp == nil {
-		return
+	if _, party := k.GuidedApp(); party {
+		a.dark = true
+		setPalette(true)
+		a.rebuild()
+
+		p, _ := a.dev.Device.CurrentKiosk(a.dev.Subject())
+		return kioskTheme(parseHex(p.Accent, amber))
 	}
 
-	k, _ := a.dev.Device.CurrentKiosk(a.dev.Subject())
-	if !k.Active() {
-		ui.SetTheme(a.gapp, homeTheme(a.dark))
-		return
-	}
+	a.dark = dark
+	setPalette(dark)
+	a.rebuild()
 
-	ui.SetTheme(a.gapp, kioskTheme(parseHex(k.Accent, amber)))
-}
-
-// wantDark meldet, ob gerade dunkel gezeichnet werden soll. Der Kiosk ist
-// immer dunkel: Feiern sind abends, und ein heller Bildschirm blendet im
-// gedämpften Licht.
-func (a *App) wantDark() bool {
-	k, _ := a.dev.Device.CurrentKiosk(sys())
-	if k.Active() {
-		return true
-	}
-
-	s, err := a.dev.Device.LoadSettings(sys())
-	if err != nil {
-		return false
-	}
-
-	return s.Appearance.Dark(time.Now())
-}
-
-// wantTint liefert die eingestellte Tönung des Glases.
-func (a *App) wantTint() float32 {
-	s, err := a.dev.Device.LoadSettings(sys())
-	if err != nil {
-		return defaultTint
-	}
-
-	return tintOf(s.GlassTint)
-}
-
-// wantSolid meldet "Transparenz reduzieren".
-func (a *App) wantSolid() bool {
-	s, err := a.dev.Device.LoadSettings(sys())
-	return err == nil && s.ReduceTransparency
-}
-
-// refreshTheme wechselt das Erscheinungsbild, wenn die Einstellung oder –
-// bei "automatisch" – die Uhrzeit es verlangt. Der Takt ruft es regelmäßig.
-func (a *App) refreshTheme() {
-	if (a.wantDark() == a.dark && a.wantSolid() == solid && a.wantTint() == tint) || a.st == nil {
-		return
-	}
-
-	a.ApplyTheme()
-	a.galleries = map[string]*ui.Gallery{}
-	a.filled = map[string]any{}
-	a.st.fit.Set(a.st.fit.Get() + 1)
-}
-
-// Root ist die Wurzel des Bildschirms.
-func (a *App) Root(ctx *gift.Context) gift.View {
-	st := &states{
-		tick:          ctx.State("tick", 0),
-		mode:          ctx.State("mode", 0),
-		screen:        ctx.State("screen", ScreenHome),
-		sheet:         ctx.State("sheet", SheetNone),
-		message:       ctx.State("message", ""),
-		selection:     ctx.State("selection", 0),
-		photos:        ctx.State("photos", 0),
-		libScope:      ctx.State("libScope", photo.ScopeInbox),
-		libEvent:      ctx.State("libEvent", photo.EventID("")),
-		libSource:     ctx.State("libSource", ""),
-		layout:        ctx.State("layout", printing.DefaultLayout()),
-		copies:        ctx.State("copies", 1),
-		active:        ctx.State("active", 0),
-		studioTab:     ctx.State("studioTab", 0),
-		batch:         ctx.State("batch", printing.BatchID("")),
-		settings:      ctx.State("settings", 0),
-		pin:           ctx.State("pin", ""),
-		kioskPhoto:    ctx.State("kioskPhoto", photo.ID("")),
-		kioskTemplate: ctx.State("kioskTemplate", printing.TemplatePolaroid),
-		kioskCopies:   ctx.State("kioskCopies", 1),
-		wifiSSID:      ctx.State("wifiSSID", ""),
-		fit:           ctx.State("fit", 0),
-		settingsOpen:  ctx.State("settingsOpen", false),
-	}
-	a.st = st
-	a.startTicker(st)
-
-	ctx.Read(st.mode)
-	ctx.Read(st.sheet)
-	fit := ctx.Read(st.fit)
-
-	k, err := a.dev.Device.CurrentKiosk(a.dev.Subject())
-	if err != nil {
-		slog.Error("cannot read mode", "err", err)
-	}
-
-	var body gift.View
-	if k.Active() {
-		body = gift.Component(fmt.Sprint("kiosk@", fit), func(ctx *gift.Context) gift.View { return a.kioskScreen(ctx, st, k) })
-	} else {
-		body = gift.Component(fmt.Sprint("home@", fit), func(ctx *gift.Context) gift.View { return a.homeShell(ctx, st) })
-	}
-
-	return ui.Window(
-		ui.Modal(
-			ui.ZStack(xgift.Fill(body), gift.Component("toast", func(ctx *gift.Context) gift.View { return a.toast(ctx, st) })).Align(geom.Bottom),
-			gift.Component("sheet", func(ctx *gift.Context) gift.View { return a.sheetView(ctx, st) }),
-		).
-			Presented(st.sheet.Get() != SheetNone).
-			OnDismiss(func() { a.dismissSheet() }).
-			// Abdunkeln statt aufhellen, auch im dunklen Erscheinungsbild.
-			Scrim(ui.RGBA(0, 0, 0, 110)),
-		ui.OnScreenKeyboard(),
-	).Align(geom.Bottom)
+	return homeTheme(dark)
 }
 
 // startTicker lässt die Uhr gehen. Bildschirme mit laufenden Vorgängen –
@@ -330,27 +316,25 @@ func (a *App) startTicker(st *states) {
 			t := time.NewTicker(2 * time.Second)
 			defer t.Stop()
 			for range t.C {
-				xgift.Post(func() {
-					st.tick.Set(st.tick.Get() + 1)
-					a.refreshTheme()
-				})
+				xgift.Post(func() { st.tick.Set(st.tick.Get() + 1) })
 			}
 		}()
 	})
 }
 
-// modeChanged baut nach einem Wechsel der Betriebsart alles neu auf.
+// modeChanged räumt nach einem Wechsel der Betriebsart auf: Auswahl,
+// Galerien und Dialoge gehören zur alten.
 func (a *App) modeChanged() {
 	a.selected, a.studio, a.nasSelected, a.usbSelected = nil, nil, nil, nil
 	a.galleries = map[string]*ui.Gallery{}
 	a.filled = map[string]any{}
 	a.st.sheet.Set(SheetNone)
-	a.st.screen.Set(ScreenHome)
-	a.nav.current, a.nav.previous = ScreenHome, ScreenHome
-	a.st.pin.Set("")
-	a.ApplyTheme()
 	a.st.mode.Set(a.st.mode.Get() + 1)
 }
+
+// open bringt eine App nach vorn, home zeigt den Home-Bildschirm.
+func (a *App) open(app int) { a.k.Open(app) }
+func (a *App) home()        { a.k.Home() }
 
 // show zeigt einen Hinweis am unteren Rand.
 func (a *App) show(msg string) {
@@ -373,8 +357,7 @@ func (a *App) openSheet(s Sheet) { a.st.sheet.Set(s) }
 
 func (a *App) dismissSheet() {
 	// Der Druckfortschritt ist ein Hinweis, kein Vorgang: Wegtippen lässt
-	// den Druck weiterlaufen. Die PIN wird dagegen verworfen.
-	a.st.pin.Set("")
+	// den Druck weiterlaufen.
 	a.st.sheet.Set(SheetNone)
 }
 

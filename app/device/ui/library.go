@@ -28,7 +28,7 @@ func (a *App) openLibrary(scope photo.Scope, source string) {
 	a.clearSelection()
 	a.st.libScope.Set(scope)
 	a.st.libSource.Set(source)
-	a.st.screen.Set(ScreenLibrary)
+	a.open(appLibrary)
 }
 
 func (a *App) clearSelection() {
@@ -151,9 +151,9 @@ func (a *App) librarySidebar(ctx *gift.Context, st *states) gift.View {
 	local := source == ""
 	items := []gift.View{
 		ui.HStack(
-			iconButton(outline.Home, "Home", ui.ColorAccent, func() { st.screen.Set(ScreenHome) }),
+			iconButton(outline.Home, "Home", ui.ColorAccent, func() { a.home() }),
 			fill(),
-			iconButton(outline.List, "Aufträge", ui.ColorAccent, func() { st.screen.Set(ScreenJobs) }),
+			iconButton(outline.List, "Aufträge", ui.ColorAccent, func() { a.open(appJobs) }),
 		).Align(geom.Center),
 	}
 
@@ -161,9 +161,9 @@ func (a *App) librarySidebar(ctx *gift.Context, st *states) gift.View {
 		// Auf kleinen Panels steht der Titel zwischen den Knöpfen, statt eine
 		// eigene Zeile zu kosten.
 		items[0] = ui.HStack(
-			iconButton(outline.Home, "Home", ui.ColorAccent, func() { st.screen.Set(ScreenHome) }),
+			iconButton(outline.Home, "Home", ui.ColorAccent, func() { a.home() }),
 			title("Fotos", 20).Flex(1).PaddingInsets(geom.Insets{Left: u(6)}),
-			iconButton(outline.List, "Aufträge", ui.ColorAccent, func() { st.screen.Set(ScreenJobs) }),
+			iconButton(outline.List, "Aufträge", ui.ColorAccent, func() { a.open(appJobs) }),
 		).Align(geom.Center)
 	} else {
 		items = append(items, title("Fotos", 30).PaddingInsets(geom.Insets{Left: u(8), Bottom: u(6)}))
@@ -499,7 +499,7 @@ func (a *App) startStudio(ids []photo.ID) {
 	a.st.active.Set(0)
 	a.st.copies.Set(1)
 	a.st.selection.Set(a.st.selection.Get() + 1)
-	a.st.screen.Set(ScreenStudio)
+	a.open(appStudio)
 
 	// Wer Fotos zum Drucken auswählt, hat sie gesehen. Der Eingang ist
 	// danach wieder das, was neu ist.

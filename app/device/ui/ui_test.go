@@ -14,9 +14,12 @@ import (
 	"github.com/worldiety/gift/font/inter"
 	"github.com/worldiety/gift/geom"
 	"github.com/worldiety/gift/gifttest"
+	"github.com/worldiety/gift/kiosk"
+	"github.com/worldiety/gift/kiosk/system"
 	"github.com/worldiety/gift/ui"
 	"github.com/worldiety/speclink/spec"
 	"go.wdy.de/nago/application/permission"
+	"golang.org/x/text/language"
 
 	"github.com/torbenschinke/eventprint/app/device"
 	cfgdevice "github.com/torbenschinke/eventprint/app/device/cfg"
@@ -35,6 +38,7 @@ type box struct {
 	t   *testing.T
 	h   *gifttest.Harness
 	dev *cfgdevice.Device
+	k   *kiosk.Kiosk
 }
 
 // newBox startet ein Gerät. Die Fotos in seed entstehen vor dem ersten Bild,
@@ -84,18 +88,53 @@ func newBoxSized(t *testing.T, size geom.Size, opt func(*cfgdevice.Options), see
 		b.photo(e)
 	}
 
-	face := uidevice.New(dev, nil)
+	face := uidevice.New(dev)
+	k, err := kiosk.New(face.Kiosk(kiosk.Config{
+		Name: "eventprint", Language: language.German,
+		System: system.Simulated(0), DataDir: dir + "/kiosk",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	h := gifttest.New(t, gifttest.Options{
-		Root: face.Root,
+		Root: k.View,
 		Size: size,
 		Font: ui.MustFont(ui.FontQuery{Family: inter.Family}),
 	})
-	face.SetApp(h.App())
+	k.Attach(h.App())
 	face.Fit(size, 1)
 	xgift.Install(h.App())
-	b.h = h
+	b.h, b.k = h, k
 
 	return b
+}
+
+// pullDown zieht das Kontrollzentrum von der Statusleiste herunter.
+func (b *box) pullDown() {
+	b.h.FingerDown(1, geom.Pt(300, 12))
+	for y := float32(30); y <= 420; y += 30 {
+		b.h.FingerMove(1, geom.Pt(300, y))
+		b.h.AdvanceTicks(1, gifttest.FrameInterval)
+	}
+	b.h.AdvanceTicks(8, gifttest.FrameInterval)
+	b.h.FingerUp(1, geom.Pt(300, 420))
+	b.settle()
+}
+
+// pin tippt die PIN in die Abfrage des Kiosks.
+func (b *box) pin(code string) {
+	b.t.Helper()
+	b.waitFor(gifttest.ByKey("kiosk.pin"))
+	for _, d := range code {
+		b.waitFor(gifttest.ByKey("kiosk.pin." + string(d))).Click()
+		b.h.Frame()
+	}
+
+	// Die PIN prüft eventprint nebenläufig; danach schließt sich das
+	// Kontrollzentrum.
+	time.Sleep(100 * time.Millisecond)
+	b.settle()
 }
 
 // photo legt ein Foto an, als käme es aus der angegebenen Quelle.
@@ -147,16 +186,11 @@ func (b *box) tap(text string) {
 	b.h.Frame()
 }
 
-// settle wartet, bis ein Seitenwechsel ausgeglitten ist. Solange die Seite
-// noch einfährt, träfe ein Tipp eine andere Stelle als die, an der die
+// settle wartet, bis eine Bewegung ausgeglitten ist: eine App, die aus dem
+// Dock wächst, das Kontrollzentrum oder eine Seite der Einstellungen.
+// Solange sie läuft, träfe ein Tipp eine andere Stelle als die, an der die
 // Beschriftung am Ende steht.
-func (b *box) settle() {
-	deadline := time.Now().Add(xgift.PageAnimation + 200*time.Millisecond)
-	for time.Now().Before(deadline) {
-		b.h.Frame()
-		time.Sleep(10 * time.Millisecond)
-	}
-}
+func (b *box) settle() { b.h.AdvanceTicks(40, gifttest.FrameInterval) }
 
 func (b *box) role() device.Role { return b.dev.Subject().Role() }
 
@@ -195,6 +229,16 @@ func TestKioskHidesTheLibraryFromGuests(t *testing.T) {
 	}
 
 	b.h.AssertNone(gifttest.ByText("EINGANG"))
+	if _, ok := b.k.GuidedApp(); !ok {
+		t.Fatal("die Feier läuft nicht im geführten Zugriff")
+	}
+
+	// Im Kontrollzentrum gibt es weder Einstellungen noch Funknetz.
+	b.pullDown()
+	b.waitFor(gifttest.ByKey("kiosk.cc.guided.end"))
+	for _, key := range []string{"kiosk.cc.settings", "kiosk.cc.wifi"} {
+		b.h.AssertNone(gifttest.ByKey(key))
+	}
 
 	spec.Verified(t, modus.RModusKiosk, modus.RModusPrivat)
 }
@@ -207,31 +251,40 @@ func TestKioskOperatorNeedsThePin(t *testing.T) {
 
 	b.tap("Kiosk starten")
 	b.tap("Trotzdem starten")
+	b.waitFor(gifttest.ByText("Tippe auf ein Foto, um es zu drucken"))
 
-	qr := b.waitFor(gifttest.Where("QR-Tür", func(n gifttest.Node) bool {
-		return n.Type() == "ui.Button" && n.Find(gifttest.ByText("Gerade nicht möglich")).IsVisible()
-	}))
-
-	for range 5 {
-		qr.Click()
-		b.h.Frame()
-	}
-
-	b.waitFor(gifttest.ByText("PIN eingeben"))
-	for _, d := range "135790" {
-		b.tap(string(d))
-	}
-
-	b.waitFor(gifttest.ByText("Kiosk beenden"))
+	// Die Betreuung öffnet sich im Kontrollzentrum nach der PIN, ohne die
+	// Feier zu beenden; eine falsche PIN öffnet nichts.
+	b.pullDown()
+	b.waitFor(gifttest.ByKey("kiosk.cc.control.1")).Click()
+	b.h.Frame()
+	b.pin("000000")
+	b.waitFor(gifttest.ByText("falsche PIN"))
+	b.pin("135790")
+	b.waitFor(gifttest.ByText("Sperren"))
 	if b.role() != device.RoleOperator {
 		t.Fatalf("nach der PIN: Rolle %s, erwartet Betreuung", b.role())
 	}
 
-	b.tap("Kiosk beenden")
+	b.tap("Sperren")
+	if b.role() != device.RoleGuest {
+		t.Fatalf("nach dem Sperren: Rolle %s, erwartet Gast", b.role())
+	}
+
+	// "Feier beenden" fragt wieder nach der PIN und führt zurück in den
+	// Heimbetrieb.
+	b.pullDown()
+	b.waitFor(gifttest.ByKey("kiosk.cc.guided.end")).Click()
+	b.h.Frame()
+	b.pin("135790")
 	b.waitFor(gifttest.ByText("EINGANG"))
 
 	if b.role() != device.RoleOwner {
 		t.Fatalf("nach dem Beenden: Rolle %s, erwartet Besitzer", b.role())
+	}
+
+	if _, ok := b.k.GuidedApp(); ok {
+		t.Fatal("der geführte Zugriff läuft noch")
 	}
 
 	spec.Verified(t, modus.RModusBetreuung)
@@ -369,23 +422,22 @@ func TestSmallPanelIsUsable(t *testing.T) {
 	b.tap("Abbrechen")
 
 	b.tap("Einstellungen")
+	b.settle()
 	b.tap("Anzeige")
 	b.settle()
-	inside("‹ Einstellungen")
 
 	// Das Segment-Steuerelement ist ein Knoten; "Dunkel" ist sein rechtes
 	// Drittel.
-	seg := b.waitFor(gifttest.ByType("ui.SegmentedControl")).Bounds()
+	seg := b.waitFor(gifttest.ByKey("kiosk.appearance")).Bounds()
+	if !screen.Contains(seg.Min) || !screen.Contains(geom.Pt(seg.Max.X-1, seg.Max.Y-1)) {
+		t.Fatalf("das Erscheinungsbild liegt außerhalb des Bildschirms: %v", seg)
+	}
+
 	b.h.ClickAt(geom.Pt(seg.Max.X-seg.Width()/6, (seg.Min.Y+seg.Max.Y)/2))
 	b.h.Frame()
 
-	s, err := b.dev.Device.LoadSettings(b.dev.Subject())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if s.Appearance != device.AppearanceDark {
-		t.Fatalf("Erscheinungsbild = %q, erwartet dunkel", s.Appearance)
+	if !b.k.Appearance(nil).Dark {
+		t.Fatal("das Erscheinungsbild ist nicht dunkel")
 	}
 
 	spec.Verified(t, modus.RModusAnzeige)

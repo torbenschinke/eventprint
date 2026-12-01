@@ -53,10 +53,6 @@ func (a *App) sheetView(ctx *gift.Context, st *states) gift.View {
 		return gift.Component("export", func(ctx *gift.Context) gift.View { return a.exportSheet(ctx, st) })
 	case SheetConfirmDelete:
 		return a.deleteSheet(st)
-	case SheetWifiPassword:
-		return gift.Component("wifipw", func(ctx *gift.Context) gift.View { return a.wifiPasswordSheet(ctx, st) })
-	case SheetPin:
-		return gift.Component("pin", func(ctx *gift.Context) gift.View { return a.pinSheet(ctx, st) })
 	case SheetOperator:
 		return gift.Component("operator", func(ctx *gift.Context) gift.View { return a.operatorSheet(ctx, st) })
 	case SheetKioskPrint:
@@ -115,7 +111,7 @@ func (a *App) kioskStartSheet(ctx *gift.Context, st *states) gift.View {
 		ui.VStack(rows...).Background(ui.ColorBackground).CornerRadius(u(14)),
 		ui.HStack(
 			ui.Icon(outline.InfoCircle).Size(u(22)).Foreground(orange),
-			body("Der Kiosk bleibt aktiv, bis die Box neu startet. Stecker ziehen und wieder einstecken bringt dich zurück in den Heimbetrieb. Mediathek und Einstellungen sind bis dahin verborgen.", 15).MaxLines(4).Flex(1),
+			body("Der Kiosk bleibt aktiv, bis du ihn im Kontrollzentrum mit der Betreuer-PIN beendest oder die Box neu startet. Mediathek und Einstellungen sind bis dahin verborgen.", 15).MaxLines(4).Flex(1),
 		).Gap(u(12)).Padding(u(14)).Background(notice).CornerRadius(u(14)),
 		ui.HStack(
 			secondary("Abbrechen", func() { a.dismissSheet() }),
@@ -124,7 +120,7 @@ func (a *App) kioskStartSheet(ctx *gift.Context, st *states) gift.View {
 					return
 				}
 
-				a.modeChanged()
+				a.startParty()
 			}).Flex(1),
 		).Gap(u(12)),
 	)

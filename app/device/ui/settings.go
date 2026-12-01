@@ -3,8 +3,6 @@ package uidevice
 import (
 	"context"
 	"fmt"
-	"net"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"time"
@@ -12,6 +10,7 @@ import (
 	"github.com/worldiety/gift"
 	"github.com/worldiety/gift/geom"
 	"github.com/worldiety/gift/icon/outline"
+	"github.com/worldiety/gift/kiosk"
 	"github.com/worldiety/gift/ui"
 
 	"github.com/torbenschinke/eventprint/app/device"
@@ -19,338 +18,33 @@ import (
 	"github.com/torbenschinke/eventprint/app/photo"
 	"github.com/torbenschinke/eventprint/app/printing"
 	"github.com/torbenschinke/eventprint/app/relay"
-	"github.com/torbenschinke/eventprint/app/wifi"
 	"github.com/torbenschinke/eventprint/pkg/xgift"
 )
 
-// Abschnitte der Einstellungen.
-const (
-	sectionWifi = iota
-	sectionDisplay
-	sectionPrinter
-	sectionUpload
-	sectionSources
-	sectionKiosk
-	sectionStorage
-	sectionInfo
-)
+// page ist eine Seite von eventprint in den Einstellungen des Kiosks: Sie
+// liest die Einstellungen des Geräts und speichert, was sie ändert.
+func (a *App) page(view func(ctx *gift.Context, st *states, s device.Settings, save func(func(*device.Settings))) gift.View) func(ctx *gift.Context, k *kiosk.Kiosk) gift.View {
+	return func(ctx *gift.Context, k *kiosk.Kiosk) gift.View {
+		ctx.Read(a.st.fit)
+		rev := ctx.State("rev", 0)
+		res := xgift.UseResource[device.Settings](ctx, "settings")
+		res.LoadKeyed(ctx.Read(rev), func() (device.Settings, error) { return a.dev.Device.LoadSettings(a.dev.Subject()) })
 
-type sectionSpec struct {
-	id    int
-	label string
-	sym   ui.Symbol
-	face  ui.Color
-}
-
-var sections = []sectionSpec{
-	{sectionWifi, "WLAN", outline.Globe, blue},
-	{sectionDisplay, "Anzeige", outline.Sun, ui.RGB(0x2F, 0x6F, 0xE0)},
-	{sectionPrinter, "Drucker & Papier", outline.Printer, grey},
-	{sectionUpload, "Handy-Upload", outline.MobilePhone, green},
-	{sectionSources, "Konten & Quellen", outline.CloudArrowUp, purple},
-	{sectionKiosk, "Kiosk-Modus", outline.WandMagicSparkles, pink},
-	{sectionStorage, "Speicher & USB", outline.ArchiveArrowDown, grey},
-	{sectionInfo, "Info", outline.InfoCircle, grey},
-}
-
-// settingsScreen ist die geteilte Ansicht der Einstellungen.
-func (a *App) settingsScreen(ctx *gift.Context, st *states) gift.View {
-	current := ctx.Read(st.settings)
-	rev := ctx.State("rev", 0)
-
-	// Auf kleinen Panels sind Liste und Detail zwei Seiten wie am iPhone;
-	// open sagt, ob gerade das Detail vorne liegt.
-	open := st.settingsOpen
-	ctx.Read(open)
-
-	res := xgift.UseResource[device.Settings](ctx, "settings")
-	res.LoadKeyed(ctx.Read(rev), func() (device.Settings, error) { return a.dev.Device.LoadSettings(a.dev.Subject()) })
-	s := res.Value()
-
-	save := func(fn func(*device.Settings)) {
-		if _, err := a.dev.Device.SaveSettings(a.dev.Subject(), fn); !a.fail(err) {
-			rev.Set(rev.Get() + 1)
-		}
-	}
-
-	// Wie die Einstellungen von iPadOS: die Zeilen ohne eigene Fläche, die
-	// Auswahl eine neutrale Kapsel.
-	rows := []gift.View{}
-	for _, sec := range sections {
-		fg, face := ui.ColorLabel, ui.ColorClear
-		if sec.id == current && !compact {
-			face = ui.Fade(ui.ColorLabel, 0.08)
-		}
-
-		style := ui.ButtonStyle{Background: face, Border: noBorder, CornerRadius: capsule(46)}
-		rows = append(rows, ui.Button(ui.HStack(
-			xgift.IconTile(sec.sym, sec.face, u(30)),
-			ui.Text(sec.label).FontSize(u(16)).Foreground(fg).Flex(1),
-			ui.Icon(outline.AngleRight).Size(u(16)).Foreground(fg),
-		).Gap(u(12)).Align(geom.Center), func() {
-			st.settings.Set(sec.id)
-			open.Set(true)
-		}).
-			Style(style).HoverStyle(style).
-			PressedStyle(ui.ButtonStyle{Background: ui.Fade(ui.ColorLabel, 0.14), CornerRadius: capsule(46)}).
-			PaddingInsets(geom.Insets{Left: u(12), Right: u(12)}).
-			MinHeight(u(46)))
-	}
-
-	head := []gift.View{
-		link("‹ Home", func() { st.screen.Set(ScreenHome) }),
-		title("Einstellungen", 30),
-		ui.HStack(
-			xgift.IconTile(outline.Printer, ink, u(48)),
-			ui.VStack(title("eventprint", 17), muted("Heimdrucker · Citizen CZ-01", 13)).Gap(u(2)),
-		).Gap(u(14)).Align(geom.Center).Padding(u(12)).Background(ui.ColorSurface).CornerRadius(u(12)),
-	}
-
-	if compact {
-		head = []gift.View{ui.HStack(
-			link("‹ Home", func() { st.screen.Set(ScreenHome) }),
-			title("Einstellungen", 20).Flex(1).Align(ui.AlignCenter),
-			ui.Box().Frame(u(90), 1),
-		).Align(geom.Center)}
-	}
-
-	sidebar := ui.VStack(ui.VStack(append(head, ui.VStack(rows...).Gap(u(2)))...).
-		Gap(u(pick(12, 6))).Padding(u(pick(16, 10))).
-		Background(ui.ColorSurface).CornerRadius(u(pick(26, 18))).Shadow(paneShadow())).
-		PaddingInsets(geom.Insets{Left: u(pick(12, 6)), Top: u(pick(12, 6)), Bottom: u(pick(12, 6))})
-
-	var detail gift.View
-	key := fmt.Sprint("detail", current)
-	switch current {
-	case sectionWifi:
-		detail = gift.Component(key, func(ctx *gift.Context) gift.View { return a.wifiSettings(ctx, st) })
-	case sectionDisplay:
-		detail = gift.Component(key, func(ctx *gift.Context) gift.View { return a.displaySettings(s, save) })
-	case sectionPrinter:
-		detail = gift.Component(key, func(ctx *gift.Context) gift.View { return a.printerSettings(ctx, st, s, save) })
-	case sectionUpload:
-		detail = gift.Component(key, func(ctx *gift.Context) gift.View { return a.uploadSettings(ctx, st, s, save) })
-	case sectionSources:
-		detail = gift.Component(key, func(ctx *gift.Context) gift.View { return a.sourceSettings(ctx, st, s, save) })
-	case sectionKiosk:
-		detail = gift.Component(key, func(ctx *gift.Context) gift.View { return a.kioskSettings(ctx, st, s, save) })
-	case sectionStorage:
-		detail = gift.Component(key, func(ctx *gift.Context) gift.View { return a.storageSettings(ctx, st, s) })
-	default:
-		detail = gift.Component(key, func(ctx *gift.Context) gift.View { return a.infoSettings(ctx, st) })
-	}
-
-	name := ""
-	for _, sec := range sections {
-		if sec.id == current {
-			name = sec.label
-		}
-	}
-
-	// Auf großen Bildschirmen eine mittige Spalte, damit Zeilen nicht über
-	// die ganze Breite laufen; auf kleinen die volle Breite.
-	column := ui.VStack(detail, ui.Box().Frame(1, ui.OnScreenKeyboardHeight()))
-	if !compact {
-		column = column.MaxWidth(u(760))
-	}
-
-	scroller := ui.VScroll(ui.VStack(column).Align(geom.Top).
-		PaddingInsets(geom.Insets{Left: u(pick(24, 16)), Right: u(pick(24, 16)), Bottom: u(24)})).Flex(1)
-
-	if compact {
-		list := xgift.Page{Key: "list", Depth: 0, View: xgift.Fill(ui.VScroll(sidebar)).Key("list")}
-		page := xgift.Page{Key: "detail", Depth: 1, View: ui.VStack(
-			ui.HStack(
-				link("‹ Einstellungen", func() { open.Set(false) }),
-				title(name, 17).Flex(1).Align(ui.AlignCenter),
-				ui.Box().Frame(u(120), 1),
-			).Align(geom.Center).PaddingInsets(geom.Insets{Left: u(10), Right: u(10), Top: u(10)}).MinHeight(u(44)),
-			scroller,
-		).Background(ui.ColorBackground)}
-
-		if open.Get() {
-			return xgift.Pages(page, list)
-		}
-
-		return xgift.Pages(list, page)
-	}
-
-	// Wie in der Mediathek: die Seitenleiste als Ebene über dem Inhalt, damit
-	// ihr Schatten nicht unter der Detailspalte verschwindet.
-	return ui.ZStack(
-		xgift.Fill(ui.VStack(grow(ui.VStack(
-			ui.HStack(fill(), title(name, 17), fill()).PaddingInsets(geom.Insets{Top: u(16), Bottom: u(8)}),
-			scroller,
-		))).PaddingInsets(geom.Insets{Left: u(400)})),
-		xgift.Fill(ui.VScroll(sidebar)).Width(u(400)),
-	).Align(geom.TopLeading).Flex(1)
-}
-
-// --- WLAN -------------------------------------------------------------------
-
-type wifiData struct {
-	current  wifi.Status
-	networks []wifi.Network
-}
-
-func (a *App) wifiSettings(ctx *gift.Context, st *states) gift.View {
-	scan := ctx.State("scan", 0)
-	res := xgift.UseResource[wifiData](ctx, "wifi")
-	res.LoadKeyed(ctx.Read(scan), func() (wifiData, error) {
-		c, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-
-		var d wifiData
-		var err error
-		if d.current, err = a.dev.WiFi.Current(a.dev.Subject(), c); err != nil {
-			return d, err
-		}
-
-		d.networks, err = a.dev.WiFi.Scan(a.dev.Subject(), c)
-		return d, err
-	})
-
-	d := res.Value()
-	cur := "Nicht verbunden"
-	if d.current.Connected {
-		cur = fmt.Sprintf("%s · Empfang %d %%", d.current.SSID, d.current.Signal)
-	}
-
-	rows := []gift.View{}
-	for _, n := range d.networks {
-		label := n.SSID
-		if n.Active {
-			label += "  ✓"
-		}
-
-		lock := ""
-		if n.Secured {
-			lock = "gesichert"
-		}
-
-		rows = append(rows, ui.Row(label).Subtitle(fmt.Sprintf("Empfang %d %%", n.Signal)).Value(lock).
-			Chevron(outline.AngleRight).
-			OnTap(func() {
-				st.wifiSSID.Set(n.SSID)
-				if n.Secured {
-					a.openSheet(SheetWifiPassword)
-					return
-				}
-
-				a.connectWifi(n.SSID, "")
-			}).Key(n.SSID))
-	}
-
-	status := "Netze werden gesucht …"
-	switch {
-	case res.Err() != nil:
-		status = humane(res.Err())
-	case res.Loaded() && len(rows) == 0:
-		status = "Keine Netze gefunden."
-	case res.Loaded():
-		status = ""
-	}
-
-	items := []gift.View{
-		section("VERBINDUNG", ui.Row("Aktuelles Netz").Value(cur)),
-		ui.HStack(muted(status, 14).Flex(1), secondary("Erneut suchen", func() { scan.Set(scan.Get() + 1) })).Align(geom.Center),
-	}
-
-	if len(rows) > 0 {
-		items = append(items, section("VERFÜGBARE NETZE", rows...))
-	}
-
-	return ui.VStack(items...).Gap(u(18))
-}
-
-// connectWifi verbindet im Hintergrund, denn nmcli braucht Sekunden.
-func (a *App) connectWifi(ssid, password string) {
-	a.show("Verbinde mit " + ssid + " …")
-	go func() {
-		c, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cancel()
-
-		err := a.dev.WiFi.Connect(a.dev.Subject(), c, ssid, password)
-		xgift.Post(func() {
-			if !a.fail(err) {
-				a.show("Verbunden mit " + ssid + ".")
+		save := func(fn func(*device.Settings)) {
+			if _, err := a.dev.Device.SaveSettings(a.dev.Subject(), fn); !a.fail(err) {
+				rev.Set(rev.Get() + 1)
 			}
-		})
-	}()
-}
+		}
 
-// wifiPasswordSheet fragt das Kennwort eines gesicherten Netzes ab.
-func (a *App) wifiPasswordSheet(ctx *gift.Context, st *states) gift.View {
-	ssid := ctx.Read(st.wifiSSID)
-	ed := ui.Editor(ctx, "wifipw", "")
+		// Auf großen Bildschirmen eine Spalte, damit Zeilen nicht über die
+		// ganze Breite laufen.
+		column := ui.VStack(view(ctx, a.st, res.Value(), save))
+		if !compact {
+			column = column.MaxWidth(u(760))
+		}
 
-	connect := func() {
-		pw := ed.Text()
-		ed.SetText("")
-		a.dismissSheet()
-		a.connectWifi(ssid, pw)
+		return column
 	}
-
-	return sheetCard(u(560),
-		title("Kennwort für „"+ssid+"“", 22),
-		field(ui.TextField(ed).Placeholder("WLAN-Kennwort").FontSize(u(18)).MinHeight(u(52)).OnSubmit(func(string) { connect() })),
-		ui.HStack(secondary("Abbrechen", func() { a.dismissSheet() }), primary("Verbinden", connect).Flex(1)).Gap(u(12)),
-	)
-}
-
-// --- Anzeige ----------------------------------------------------------------
-
-// displaySettings wählt hell, dunkel oder automatisch und zeigt, wie die
-// Oberfläche den Bildschirm bemessen hat – nützlich, wenn ein Panel seine
-// Größe falsch meldet.
-func (a *App) displaySettings(s device.Settings, save func(func(*device.Settings))) gift.View {
-	modes := []device.Appearance{device.AppearanceAuto, device.AppearanceLight, device.AppearanceDark}
-	current := slices.Index(modes, s.Appearance)
-	if current < 0 {
-		current = 0
-	}
-
-	d := a.screen
-	size := fmt.Sprintf("%.0f × %.0f Punkte", d.viewport.W, d.viewport.H)
-	if d.physical.W > 0 {
-		size += fmt.Sprintf(" · %.0f × %.0f mm", d.physical.W, d.physical.H)
-	}
-
-	layout := "groß"
-	if compact {
-		layout = "kompakt"
-	}
-
-	return ui.VStack(
-		section("ERSCHEINUNGSBILD",
-			ui.Row("").Accessory(ui.SegmentedControl(current, []string{"Automatisch", "Hell", "Dunkel"}, func(i int) {
-				save(func(s *device.Settings) { s.Appearance = modes[i] })
-				a.refreshTheme()
-			}).Capsule(true).FontSize(u(15)).Frame(geom.Unbounded(), u(40))),
-		),
-		muted("Automatisch ist die Box von 20 bis 7 Uhr dunkel. Der Kiosk ist immer dunkel.", 13).MaxLines(2).PaddingInsets(geom.Insets{Left: u(16)}),
-		section("GLAS",
-			ui.Row("").Accessory(ui.HStack(
-				muted("Klar", 13),
-				ui.Slider(float64(tintOf(s.GlassTint)), func(v float64) {
-					save(func(s *device.Settings) { s.GlassTint = max(1, int(v*100+0.5)) })
-					a.refreshTheme()
-				}).Step(0.05).Label("Tönung des Glases").Flex(1),
-				muted("Getönt", 13),
-			).Gap(u(12)).Align(geom.Center).Flex(1)),
-			ui.Row("Transparenz reduzieren").Subtitle("Deckende Flächen statt Glas auf Home und im Druck-Studio").
-				Accessory(ui.Toggle(s.ReduceTransparency, func(v bool) {
-					save(func(s *device.Settings) { s.ReduceTransparency = v })
-					a.refreshTheme()
-				})),
-		),
-		section("BILDSCHIRM",
-			ui.Row("Fläche").Value(size),
-			ui.Row("Vergrößerung").Value(fmt.Sprintf("%.2f × Dichte %v", scale, d.dens())),
-			ui.Row("Anordnung").Value(layout),
-		),
-		muted("Die Oberfläche bemisst sich nach Auflösung und Größe des Panels. Wer anderes möchte, setzt EVENTPRINT_UI_SCALE in /etc/default/eventprint.", 13).MaxLines(3).PaddingInsets(geom.Insets{Left: u(16)}),
-	).Gap(u(pick(18, 12)))
 }
 
 // --- Drucker ----------------------------------------------------------------
@@ -414,7 +108,7 @@ func (a *App) printerSettings(ctx *gift.Context, st *states, s device.Settings, 
 				}
 			}),
 		),
-		secondary("Druckaufträge ansehen", func() { st.screen.Set(ScreenJobs) }),
+		secondary("Druckaufträge ansehen", func() { a.open(appJobs) }),
 	).Gap(u(18))
 }
 
@@ -796,7 +490,7 @@ func (a *App) kioskSettings(ctx *gift.Context, st *states, s device.Settings, sa
 				}),
 			).Gap(u(10)).Align(geom.Center)),
 		),
-		muted("Im Kiosk sind Einstellungen und Mediathek gesperrt. Zurück zum Heimbetrieb: Box aus- und wieder einschalten – oder fünfmal schnell auf den QR-Code tippen und die PIN eingeben.", 13).MaxLines(3).PaddingInsets(geom.Insets{Left: u(16)}),
+		muted("Im Kiosk sind Einstellungen und Mediathek gesperrt. Zurück zum Heimbetrieb: das Kontrollzentrum von oben herunterziehen, „Feier beenden“ und die PIN – oder die Box aus- und wieder einschalten. „Betreuung“ dort zeigt Papier, Aufträge und USB-Stick, ohne die Feier zu beenden.", 13).MaxLines(4).PaddingInsets(geom.Insets{Left: u(16)}),
 	).Gap(u(18))
 }
 
@@ -844,34 +538,6 @@ func (a *App) storageSettings(ctx *gift.Context, st *states, s device.Settings) 
 
 func gib(b int64) string {
 	return strings.Replace(fmt.Sprintf("%.1f GB", float64(b)/1e9), ".", ",", 1)
-}
-
-// --- Info -------------------------------------------------------------------
-
-func (a *App) infoSettings(ctx *gift.Context, st *states) gift.View {
-	version := "unbekannt"
-	if bi, ok := debug.ReadBuildInfo(); ok {
-		for _, kv := range bi.Settings {
-			if kv.Key == "vcs.revision" && len(kv.Value) >= 7 {
-				version = kv.Value[:7]
-			}
-		}
-	}
-
-	rows := []gift.View{
-		ui.Row("Version").Value(version),
-		ui.Row("Daten").Subtitle(a.dev.Options.DataDir),
-	}
-
-	if addrs, err := net.InterfaceAddrs(); err == nil {
-		for _, ad := range addrs {
-			if ip, ok := ad.(*net.IPNet); ok && !ip.IP.IsLoopback() && ip.IP.To4() != nil {
-				rows = append(rows, ui.Row("IP-Adresse").Value(ip.IP.String()))
-			}
-		}
-	}
-
-	return section("GERÄT", rows...)
 }
 
 // chipRow ist eine Zeile mit Beschriftung und Chips darunter. Nebeneinander

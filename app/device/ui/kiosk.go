@@ -8,6 +8,7 @@ import (
 	"github.com/worldiety/gift/asset"
 	"github.com/worldiety/gift/geom"
 	"github.com/worldiety/gift/icon/outline"
+	"github.com/worldiety/gift/kiosk"
 	"github.com/worldiety/gift/ui"
 
 	"github.com/torbenschinke/eventprint/app/camera"
@@ -32,10 +33,62 @@ type kioskData struct {
 	paper    int
 }
 
-// kioskScreen ist der Bildschirm der Feier.
-func (a *App) kioskScreen(ctx *gift.Context, st *states, k device.Kiosk) gift.View {
+// guided ist der geführte Zugriff der Feier: die Statusleiste bleibt, das
+// Kontrollzentrum bietet nur "Betreuung" und "Feier beenden", und beides
+// fragt nach der Betreuer-PIN, die eventprint selbst prüft. Sie schaltet
+// zugleich die Rechte der Betreuung frei.
+func (a *App) guided() kiosk.GuidedAccess {
+	return kiosk.GuidedAccess{
+		StatusBar: true,
+		End:       "Feier beenden",
+		Digits:    device.PinLength,
+		Unlock:    func(code string) error { return a.dev.Device.Unlock(a.dev.Subject(), code) },
+		Ended:     a.partyEnded,
+	}
+}
+
+// startParty geht nach dem Start der Feier in den geführten Zugriff.
+func (a *App) startParty() {
+	a.modeChanged()
+	a.k.StartGuidedAccess(appParty, a.guided())
+}
+
+// resumeParty geht in den geführten Zugriff, wenn die Feier noch läuft:
+// nach einem Neustart des Programms, nicht der Box.
+func (a *App) resumeParty() {
+	if p, err := a.dev.Device.CurrentKiosk(a.dev.Subject()); err == nil && p.Active() {
+		a.k.StartGuidedAccess(appParty, a.guided())
+	}
+}
+
+// partyEnded beendet die Feier, nachdem die Betreuung sie im
+// Kontrollzentrum beendet hat. Gelingt das nicht, geht es zurück in den
+// geführten Zugriff: Die Feier läuft weiter.
+func (a *App) partyEnded() {
+	if a.fail(a.dev.Device.StopKiosk(a.dev.Subject())) {
+		a.k.StartGuidedAccess(appParty, a.guided())
+		return
+	}
+
+	a.modeChanged()
+}
+
+// stopParty beendet die Feier aus dem Menü der Betreuung.
+func (a *App) stopParty() {
+	if a.fail(a.dev.Device.StopKiosk(a.dev.Subject())) {
+		return
+	}
+
+	a.modeChanged()
+	a.k.EndGuidedAccess()
+}
+
+// partyScreen ist der Bildschirm der Feier.
+func (a *App) partyScreen(ctx *gift.Context, st *states) gift.View {
 	tick := ctx.Read(st.tick)
 	rev := ctx.Read(st.photos)
+	ctx.Read(st.mode)
+	k, _ := a.dev.Device.CurrentKiosk(a.dev.Subject())
 
 	res := xgift.UseResource[kioskData](ctx, "kiosk")
 	res.LoadKeyed([2]int{tick, rev}, func() (kioskData, error) { return a.loadKiosk(k) })
@@ -86,7 +139,6 @@ func (a *App) kioskScreen(ctx *gift.Context, st *states, k device.Kiosk) gift.Vi
 	}
 
 	return ui.VStack(
-		gift.Component("statusbar", func(ctx *gift.Context) gift.View { return a.statusBar(ctx, st, true, "Kiosk") }),
 		ui.HStack(
 			ui.VStack(
 				title(k.Title, pick(46, 28)).Foreground(white).MaxLines(1),
@@ -157,9 +209,8 @@ func (a *App) loadKiosk(k device.Kiosk) (kioskData, error) {
 	return d, nil
 }
 
-// kioskInvite ist die Einladung, eigene Fotos zu senden. Der QR-Code ist
-// zugleich die verborgene Tür zur Betreuung: Gäste scannen ihn, sie tippen
-// ihn nicht an. Fünfmal zügig getippt öffnet sich die PIN-Eingabe.
+// kioskInvite ist die Einladung, eigene Fotos zu senden. Die Betreuung
+// kommt über das Kontrollzentrum herein, nicht über den Code.
 func (a *App) kioskInvite(d kioskData) gift.View {
 	// Der Code so groß, wie Breite und Höhe der Karte es zulassen: Je
 	// größer, desto weiter weg lässt er sich scannen.
@@ -175,13 +226,7 @@ func (a *App) kioskInvite(d kioskData) gift.View {
 		).Gap(u(8)).Align(geom.Center).Frame(u(edge), u(edge)).Background(kioskRaised).CornerRadius(u(16)).Padding(u(pick(16, 10)))
 	}
 
-	clear := ui.ButtonStyle{Background: ui.ColorClear, Border: noBorder}
-	door := ui.Button(code, func() {
-		if a.gate.Tap() {
-			a.st.pin.Set("")
-			a.openSheet(SheetPin)
-		}
-	}).Style(clear).HoverStyle(clear).PressedStyle(clear).Label("QR-Code zum Hochladen eigener Fotos")
+	door := code
 
 	cam := "Kamera nicht verbunden"
 	camColor := kioskMuted
@@ -302,29 +347,6 @@ func (a *App) kioskPrintSheet(ctx *gift.Context, st *states) gift.View {
 		Frame(u(min(1140, vw()-24)), u(min(620, vh()-24))).Background(kioskCard).CornerRadius(u(pick(32, 20)))
 }
 
-// pinSheet fragt die Betreuer-PIN ab.
-func (a *App) pinSheet(ctx *gift.Context, st *states) gift.View {
-	pin := ctx.Read(st.pin)
-
-	// So breit wie das Tastenfeld und nicht breiter: drei Tasten, zwei
-	// Abstände, der Innenrand des Dialogs.
-	key := pick(72, 50)
-
-	return sheetCard(3*u(key)+2*u(24)+2*u(pick(28, 16)),
-		ui.HStack(fill(), ui.VStack(title("Betreuung", pick(24, 18)), muted("PIN eingeben", pick(15, 13))).Gap(u(4)).Align(geom.Center), fill()),
-		xgift.PinPad(device.PinLength, pin, u(key), st.pin.Set, func(full string) {
-			err := a.dev.Device.Unlock(a.dev.Subject(), full)
-			st.pin.Set("")
-			if a.fail(err) {
-				return
-			}
-
-			a.openSheet(SheetOperator)
-		}),
-		ui.HStack(fill(), link("Abbrechen", func() { a.dismissSheet() }), fill()),
-	)
-}
-
 // operatorSheet ist das Menü der Betreuung im Kiosk.
 func (a *App) operatorSheet(ctx *gift.Context, st *states) gift.View {
 	tick := ctx.Read(st.tick)
@@ -353,13 +375,7 @@ func (a *App) operatorSheet(ctx *gift.Context, st *states) gift.View {
 				a.openSheet(SheetExport)
 			}),
 			fill(),
-			filled("Kiosk beenden", red, white, func() {
-				if a.fail(a.dev.Device.StopKiosk(a.dev.Subject())) {
-					return
-				}
-
-				a.modeChanged()
-			}),
+			filled("Feier beenden", red, white, a.stopParty),
 		).Gap(u(12)).Align(geom.Center),
 		muted("Die Freischaltung endet nach zehn Minuten von selbst. Ausschalten der Box führt ebenfalls zurück in den Heimbetrieb.", 13).MaxLines(2),
 	)

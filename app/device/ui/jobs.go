@@ -94,7 +94,7 @@ func (a *App) jobsScreen(ctx *gift.Context, st *states) gift.View {
 
 	return ui.VScroll(ui.VStack(ui.VStack(
 		ui.HStack(
-			iconButton(outline.Home, "Home", ui.ColorAccent, func() { st.screen.Set(ScreenHome) }),
+			iconButton(outline.Home, "Home", ui.ColorAccent, func() { a.home() }),
 			title("Aufträge", pick(30, 24)).Flex(1),
 		).Gap(u(12)).Align(geom.Center),
 		a.printerCard(d, refresh),

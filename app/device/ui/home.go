@@ -1,7 +1,6 @@
 package uidevice
 
 import (
-	"context"
 	"fmt"
 	"time"
 
@@ -9,40 +8,15 @@ import (
 	"github.com/worldiety/gift/asset"
 	"github.com/worldiety/gift/geom"
 	"github.com/worldiety/gift/icon/outline"
+	"github.com/worldiety/gift/kiosk"
 	"github.com/worldiety/gift/ui"
 
 	"github.com/torbenschinke/eventprint/app/device"
 	"github.com/torbenschinke/eventprint/app/photo"
 	"github.com/torbenschinke/eventprint/app/printing"
 	"github.com/torbenschinke/eventprint/app/relay"
-	"github.com/torbenschinke/eventprint/app/wifi"
 	"github.com/torbenschinke/eventprint/pkg/xgift"
 )
-
-// homeShell ist der Rahmen des Heimbetriebs: Hintergrundbild, Statusleiste
-// und Bildschirm.
-//
-// Das Hintergrundbild liegt unter allem, auch unter der Statusleiste; der
-// Home-Bildschirm ist durchsichtig und zeigt es, die anderen Bildschirme
-// decken es mit ihrer eigenen Fläche ab. So steht es beim Wechsel still,
-// während die Seiten darüber gleiten.
-func (a *App) homeShell(ctx *gift.Context, st *states) gift.View {
-	screen := ctx.Read(st.screen)
-	if screen != a.nav.current {
-		a.nav.previous, a.nav.current = a.nav.current, screen
-	}
-
-	// Die Seiten reichen bis ganz nach oben; die Statuszeile steht als Text
-	// darüber, wie bei iPadOS, und jede Seite hält ihr oben den Platz frei.
-	return ui.ZStack(
-		xgift.Fill(gift.Component("wallpaper", func(ctx *gift.Context) gift.View { return a.wallpaper(ctx, st) })),
-		xgift.Fill(xgift.Pages(a.page(st, a.nav.current), a.page(st, a.nav.previous))),
-		xgift.Fill(ui.VStack(
-			gift.Component("statusbar", func(ctx *gift.Context) gift.View { return a.statusBar(ctx, st, false, "") }),
-			fill(),
-		)),
-	).Flex(1)
-}
 
 // wallpaper ist das Hintergrundbild des Heimbetriebs: das neueste Foto,
 // weichgezeichnet; siehe wallpaper.go.
@@ -82,143 +56,29 @@ func (a *App) newestPhoto() string {
 	return ""
 }
 
-// depth ordnet die Bildschirme für die Bewegung beim Wechsel: Tiefer
-// liegende schieben sich von rechts über den Home-Bildschirm, zurück geht es
-// nach rechts hinaus.
-func (s Screen) depth() int {
-	switch s {
-	case ScreenHome:
-		return 0
-	case ScreenStudio:
-		return 2
-	default:
-		return 1
-	}
-}
-
-// page baut einen Bildschirm als Seite mit eigenem, deckendem Hintergrund:
-// Während eines Wechsels liegen zwei Seiten übereinander. Nur der
-// Home-Bildschirm ist durchsichtig; unter ihm liegt das Hintergrundbild, und
-// jede andere Seite gleitet deckend über ihn.
-func (a *App) page(st *states, s Screen) xgift.Page {
-	var content gift.View
-	bg := ui.ColorBackground
-	switch s {
-	case ScreenLibrary:
-		content = gift.Component("library", func(ctx *gift.Context) gift.View { return a.library(ctx, st) })
-		// Weiß wie Files: Die Seitenleiste schwebt mit Schatten über
-		// derselben Fläche, auf der das Raster liegt; eine eigene Fläche
-		// für das Raster schnitte den Schatten ab.
-		bg = ui.ColorSurface
-	case ScreenStudio:
-		content = gift.Component("studio", func(ctx *gift.Context) gift.View { return a.studioScreen(ctx, st) })
-		bg = ui.ColorClear
-	case ScreenJobs:
-		content = gift.Component("jobs", func(ctx *gift.Context) gift.View { return a.jobsScreen(ctx, st) })
-	case ScreenSettings:
-		content = gift.Component("settings", func(ctx *gift.Context) gift.View { return a.settingsScreen(ctx, st) })
-	default:
-		content = gift.Component("homescreen", func(ctx *gift.Context) gift.View { return a.homeScreen(ctx, st) })
-		bg = ui.ColorClear
-	}
-
-	// Oben der Platz der Statuszeile; das Studio legt ihn selbst an, weil
-	// sein Hintergrundbild bis an den Rand reichen soll.
-	top := u(statusBarHeight())
-	if s == ScreenStudio {
-		top = 0
-	}
-
-	return xgift.Page{
-		Key:   fmt.Sprint("screen", int(s)),
-		Depth: s.depth(),
-		View:  ui.VStack(grow(content)).PaddingInsets(geom.Insets{Top: top}).Background(bg),
-	}
-}
-
 // status sind die Angaben der Statusleiste.
 type status struct {
-	wifi    wifi.Status
-	paper   int
-	relay   relay.State
-	printer string
+	paper int
+	relay relay.State
 }
 
-// statusBar zeigt Uhrzeit, Papier, Upload-Dienst und Funknetz. Im
-// Heimbetrieb stehen die Angaben in Glaskapseln über dem Hintergrundbild, im
-// Kiosk (dark) schlicht auf dem dunklen Grund.
-func (a *App) statusBar(ctx *gift.Context, st *states, dark bool, pill string) gift.View {
-	tick := ctx.Read(st.tick)
+// statusItems sind die Angaben von eventprint in der Statusleiste des
+// Kiosks, vor dem Funknetz: Papier und Upload-Dienst.
+func (a *App) statusItems(ctx *gift.Context, k *kiosk.Kiosk) []kiosk.StatusItem {
+	tick := ctx.Read(a.st.tick)
 	res := xgift.UseResource[status](ctx, "status")
 	res.LoadKeyed(tick/5, func() (status, error) { return a.loadStatus(), nil })
-
 	s := res.Value()
-	now := time.Now()
 
-	fg := ui.ColorLabel
-	if dark {
-		fg = white
+	cloud, dot := "Upload", green
+	if s.relay != relay.StateReady {
+		cloud, dot = "Kein Upload", orange
 	}
 
-	cloud, cloudOK := "Upload", s.relay == relay.StateReady
-	if !cloudOK {
-		cloud = "Kein Upload"
+	return []kiosk.StatusItem{
+		{Icon: outline.Printer, Text: fmt.Sprintf("%d Blatt", s.paper)},
+		{Icon: outline.CloudArrowUp, Text: cloud, Tint: dot},
 	}
-
-	net := "Kein WLAN"
-	if s.wifi.Connected {
-		net = s.wifi.SSID
-	}
-
-	clock := ui.HStack(
-		ui.Text(now.Format("15:04")).FontSize(u(13)).Font(boldFont).Foreground(fg),
-		ui.Text(weekday(now) + now.Format(" 2. ") + month(now)).FontSize(u(13)).Foreground(ui.ColorSecondaryLabel),
-	).Gap(u(7)).Align(geom.Center)
-
-	type item struct {
-		lead  gift.View
-		label string
-	}
-
-	dot := ui.Box().Frame(u(8), u(8)).CornerRadius(u(4)).Background(green)
-	if !cloudOK {
-		dot = dot.Background(orange)
-	}
-
-	items := []item{
-		{ui.Icon(outline.Printer).Size(u(16)).Foreground(fg), fmt.Sprintf("%d Blatt", s.paper)},
-		{dot, cloud},
-		{ui.Icon(outline.Globe).Size(u(16)).Foreground(fg), net},
-	}
-
-	if dark {
-		row := []gift.View{clock, fill()}
-		if pill != "" {
-			row = append(row, ui.Text(pill).FontSize(u(12)).Font(boldFont).Foreground(ink).
-				Background(ui.ColorAccent).CornerRadius(u(10)).
-				PaddingInsets(geom.Insets{Left: u(10), Right: u(10), Top: u(2), Bottom: u(2)}))
-		}
-
-		for _, it := range items {
-			row = append(row, ui.HStack(it.lead, ui.Text(it.label).FontSize(u(13)).Font(boldFont).Foreground(fg)).Gap(u(6)).Align(geom.Center))
-		}
-
-		return ui.HStack(row...).Gap(u(18)).Align(geom.Center).
-			PaddingInsets(geom.Insets{Left: u(pick(28, 16)), Right: u(pick(28, 16))}).
-			MinHeight(u(pick(32, 28)))
-	}
-
-	// Schlichter Text wie die Statuszeile von iPadOS; Glas bleibt den
-	// Flächen vorbehalten.
-	row := []gift.View{clock, fill()}
-	for _, it := range items {
-		row = append(row, ui.HStack(it.lead, ui.Text(it.label).FontSize(u(13)).Font(boldFont).Foreground(fg).MaxLines(1)).
-			Gap(u(6)).Align(geom.Center))
-	}
-
-	return ui.HStack(row...).Gap(u(18)).Align(geom.Center).
-		PaddingInsets(geom.Insets{Left: u(pick(28, 16)), Right: u(pick(28, 16))}).
-		MinHeight(u(statusBarHeight()))
 }
 
 // loadStatus sammelt die Angaben der Statusleiste. Sie laufen als System:
@@ -226,13 +86,6 @@ func (a *App) statusBar(ctx *gift.Context, st *states, dark bool, pill string) g
 // nichts Privates.
 func (a *App) loadStatus() status {
 	var s status
-
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-
-	if w, err := a.dev.WiFi.Current(sys(), ctx); err == nil {
-		s.wifi = w
-	}
 
 	if set, err := a.dev.Device.LoadSettings(sys()); err == nil {
 		s.paper = set.PaperLeft
@@ -256,12 +109,14 @@ type homeData struct {
 
 // homeScreen ist der Home-Bildschirm: oben groß die Uhrzeit und was
 // ansteht, daneben der Start in den Kiosk; darunter Eingang, Drucker und
-// Handy als Glaskarten; unten das Dock mit den App-Symbolen.
+// Handy als Glaskarten. Das Dock darunter zeichnet der Kiosk.
 //
 // Die Spalten teilen sich die Breite anteilig; auf kleinen Panels wird alles
 // knapper, statt aus dem Bild zu laufen.
 func (a *App) homeScreen(ctx *gift.Context, st *states) gift.View {
 	tick := ctx.Read(st.tick)
+	ctx.Read(st.fit)
+	ctx.Read(st.mode)
 
 	res := xgift.UseResource[homeData](ctx, "home")
 	res.LoadKeyed([2]int{tick / 3, ctx.Read(st.photos)}, func() (homeData, error) { return a.loadHome() })
@@ -284,7 +139,6 @@ func (a *App) homeScreen(ctx *gift.Context, st *states) gift.View {
 			a.kioskWidget(st, d),
 		).Align(geom.Top),
 		widgets,
-		ui.HStack(fill(), a.dock(st), fill()),
 	).Gap(u(gap)).
 		PaddingInsets(geom.Insets{Top: u(pick(8, 2)), Left: u(pad), Right: u(pad), Bottom: u(pick(20, 10))})
 }
@@ -412,7 +266,7 @@ func (a *App) printerWidget(st *states, d homeData) gift.View {
 		ui.ProgressBar(frac).Tint(green).Frame(geom.Unbounded(), u(pick(8, 6))),
 		ui.Text(detail).FontSize(u(pick(14, 12))).Font(boldFont).Foreground(color).MaxLines(2).Align(ui.AlignCenter),
 		fill(),
-		ui.HStack(fill(), link(pick2("Aufträge ansehen", "Aufträge"), func() { a.st.screen.Set(ScreenJobs) }), fill()),
+		ui.HStack(fill(), link(pick2("Aufträge ansehen", "Aufträge"), func() { a.open(appJobs) }), fill()),
 	).Flex(1)
 }
 
@@ -442,56 +296,6 @@ func (a *App) phoneWidget(d homeData) gift.View {
 			muted(hint, pick(15, 13)).MaxLines(6).Flex(1),
 		).Gap(u(gapIf(d.address.URL != "", pick(18, 10)))).Align(geom.Center).Flex(1),
 	).Flex(1)
-}
-
-// dock ist die Leiste der App-Symbole unten in der Mitte, eine Glaskapsel
-// wie bei iPadOS.
-func (a *App) dock(st *states) gift.View {
-	type app struct {
-		label string
-		sym   ui.Symbol
-		face  ui.Color
-		fn    func()
-	}
-
-	apps := []app{
-		{"Fotos", outline.Image, ui.RGB(0xE8, 0x59, 0x0C), func() { a.openLibrary(photo.ScopeAll, "") }},
-		{"Drucken", outline.Printer, blue, func() {
-			if len(a.studio) > 0 {
-				st.screen.Set(ScreenStudio)
-			} else {
-				a.openLibrary(photo.ScopeInbox, "")
-				a.show("Wähle zuerst Fotos aus.")
-			}
-		}},
-		{"NAS", outline.Server, navy, func() { a.openLibrary(photo.ScopeAll, sourceNAS) }},
-		{"Aufträge", outline.List, green, func() { st.screen.Set(ScreenJobs) }},
-		{"USB-Stick", outline.ArchiveArrowDown, grey, func() { a.openLibrary(photo.ScopeAll, sourceUSB) }},
-		{"Einstellungen", outline.Cog, ui.RGB(0x5E, 0x5E, 0x63), func() {
-			st.settingsOpen.Set(false)
-			st.screen.Set(ScreenSettings)
-		}},
-	}
-
-	edge := pick(64, clamp(vh()*0.085, 40, 52))
-	cells := make([]gift.View, 0, len(apps))
-	for _, ap := range apps {
-		face := ui.ButtonStyle{Background: ui.ColorClear, Border: noBorder}
-		cells = append(cells, ui.Button(ui.VStack(
-			xgift.IconTile(ap.sym, ap.face, u(edge)),
-			ui.Text(ap.label).FontSize(u(pick(11.5, 10))).Font(boldFont).MaxLines(1),
-		).Gap(u(pick(6, 3))).Align(geom.Center), ap.fn).
-			Style(face).HoverStyle(face).
-			PressedStyle(ui.ButtonStyle{Background: ui.Fade(ui.ColorLabel, 0.08), CornerRadius: u(16)}).
-			Lift(true).
-			Frame(u(edge+pick(52, 34)), geom.Unbounded()).
-			Label(ap.label))
-	}
-
-	radius := u((edge + pick(46, 30)) / 2)
-	return glassPane(radius, paneTint(),
-		ui.HStack(cells...).Gap(u(pick(6, 2))).Align(geom.Center),
-	).PaddingInsets(geom.Insets{Left: u(pick(14, 8)), Right: u(pick(14, 8)), Top: u(pick(10, 6)), Bottom: u(pick(8, 5))})
 }
 
 // kioskWidget ist der Start in den Kiosk: eine bernsteinfarben getönte
@@ -541,12 +345,4 @@ func orDash(s string) string {
 	}
 
 	return s
-}
-
-func weekday(t time.Time) string {
-	return [...]string{"So.", "Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."}[t.Weekday()]
-}
-
-func month(t time.Time) string {
-	return [...]string{"Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."}[t.Month()-1]
 }

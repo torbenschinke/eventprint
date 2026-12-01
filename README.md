@@ -15,8 +15,13 @@ die GPU, ohne Browser. Die Einrichtung des Druckers ist getrennt dokumentiert:
 
 **Im Heimbetrieb**
 
-* **Home-Bildschirm** mit Eingang, Druckerstand, QR-Code zum Senden vom Handy,
-  App-Symbolen und dem Start in den Kiosk.
+* **Rahmen wie iPadOS** aus dem Kiosk von gift: Statusleiste mit Uhrzeit,
+  Papier, Upload-Dienst und Netz; das Kontrollzentrum zum Herunterziehen von
+  der Uhrzeit (WLAN, Dunkelmodus, Helligkeit, Feier starten); ein Dock mit
+  Fotos, Drucken, Aufträgen und Einstellungen. Eine App wächst aus ihrem
+  Symbol und geht mit dem Balken am unteren Rand zurück.
+* **Home-Bildschirm** mit Eingang, Druckerstand, QR-Code zum Senden vom Handy
+  und dem Start in den Kiosk.
 * **Eingang:** Fotos vom Handy (per QR-Code, mehrere auf einmal) und von der
   Kamera landen hier und werden **nicht** von allein gedruckt.
 * **Fotos:** Mediathek mit Eingang, allen Fotos, Favoriten, Gedrucktem und den
@@ -38,8 +43,10 @@ die GPU, ohne Browser. Die Einrichtung des Druckers ist getrennt dokumentiert:
   Alle Formate teilen sich das eine 10×15-Papier.
 * **Aufträge** mit Druckerzustand, Wiederholen, Abbrechen, Freigabe nach dem
   Papierwechsel und einem selbst gezählten Papiervorrat.
-* **Einstellungen** wie auf einem Tablet: WLAN, Drucker & Papier,
-  Handy-Upload, Konten & Quellen, Kiosk-Modus, Speicher & USB, Info.
+* **Einstellungen** wie auf einem Tablet, die des Geräts aus dem Kiosk von
+  gift (WLAN, Ethernet, Anzeige mit Erscheinungsbild und Glas, Allgemein,
+  Code) und die von eventprint: Drucker & Papier, Handy-Upload, Konten &
+  Quellen, Kiosk-Modus, Speicher & USB.
 * **Weitergabe:** Fotos einer Feier, eine Auswahl oder alle auf einen
   USB-Stick kopieren.
 * **HEIC** von iPhones, sofern libheif installiert ist.
@@ -47,7 +54,8 @@ die GPU, ohne Browser. Die Einrichtung des Druckers ist getrennt dokumentiert:
 **Im Kiosk**
 
 * Dunkler Bildschirm in der Farbe der Feier mit QR-Code und den Fotos dieser
-  Feier – nur dieser. Die Mediathek ist nicht erreichbar.
+  Feier – nur dieser, im geführten Zugriff des Kiosks: kein Dock, keine
+  Einstellungen, die Mediathek ist nicht erreichbar.
 * Ein Tipp auf ein Foto: Layout wählen (formatfüllend, Passepartout,
   Polaroid), Anzahl bis zur eingestellten Grenze, drucken.
 * Fotos vom Handy und von der Kamera werden je nach Einstellung sofort
@@ -55,9 +63,11 @@ die GPU, ohne Browser. Die Einrichtung des Druckers ist getrennt dokumentiert:
 * Findet der automatische Polaroid-Ausschnitt mehr Gesichter, als ins
   Polaroid passen, wird das Blatt zum Passepartout mit 1 cm Rand, statt
   Gesichter abzuschneiden.
-* Fünfmal schnell auf den QR-Code tippen und die PIN eingeben öffnet die
-  Betreuung: Drucker freigeben, Papier melden, Fotos auf USB kopieren, Kiosk
-  beenden. Sonst endet der Kiosk mit dem nächsten Einschalten.
+* Das Kontrollzentrum lässt sich auch im Kiosk herunterziehen, zeigt dort
+  aber nur **Betreuung** und **Feier beenden**, beide hinter der
+  Betreuer-PIN. Die Betreuung gibt den Drucker frei, meldet Papier und
+  kopiert Fotos auf USB, ohne die Feier zu beenden. Sonst endet der Kiosk mit
+  dem nächsten Einschalten.
 
 ## Schnellstart
 
@@ -299,7 +309,7 @@ ist sie mit 800 × 480, 1024 × 600, 1280 × 720 und Full-HD.
   xrandr meldet, rechnet sie die Pixeldichte aus und vergrößert so, dass ein
   Knopf etwa 8 mm hoch ist. Meldet ein Panel keine oder eine unglaubwürdige
   Größe, wie viele billige HDMI-Panels, gilt die Auflösung allein.
-  **Einstellungen → Anzeige** zeigt, was erkannt wurde.
+  Das Protokoll nennt beim Start, was erkannt wurde (`display fit=…`).
 * **Anordnung:** Unter etwa 1100 × 640 Punkten wird kompakt angeordnet:
   schmalere Spalten, knappere Texte, und die Einstellungen sind Liste und
   Detail wie am iPhone. Dialoge scrollen, wenn sie nicht passen; ihre Knöpfe
@@ -667,7 +677,8 @@ go test -tags nofacecrop ./...
   Datumsstempel, der Rückfall vom Polaroid zum Passepartout.
 * **Oberfläche:** mit `gifttest`, dem Test-Harness von gift, ohne Fenster und
   ohne GPU: Heimbetrieb nach dem Start, Kiosk-Start, Gäste sehen nur die
-  Feier, PIN-Tür zur Betreuung, Einstellungen am Gerät
+  Feier, Betreuung und Feierende über das Kontrollzentrum mit PIN,
+  Einstellungen am Gerät
   (`app/device/ui/ui_test.go`).
 
 Zum Ansehen der gerenderten Layouts:

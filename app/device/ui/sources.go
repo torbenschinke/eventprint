@@ -252,11 +252,7 @@ func (a *App) nasBrowser(ctx *gift.Context, st *states) gift.View {
 			head("Nicht eingerichtet"),
 			ui.VStack(
 				muted("Trage dein NAS einmal in den Einstellungen ein – Adresse, Benutzer und Kennwort. Danach erscheinen seine Fotos hier.", 17).MaxLines(3),
-				primary("Zu den Einstellungen", func() {
-					st.settings.Set(sectionSources)
-					st.settingsOpen.Set(true)
-					st.screen.Set(ScreenSettings)
-				}),
+				primary("Zu den Einstellungen", func() { a.k.OpenPage(pageSources) }),
 			).Gap(u(16)).Padding(u(pick(32, 16))).Align(geom.TopLeading),
 			fill(),
 		).Flex(1)

@@ -54,7 +54,7 @@ func (a *App) studioScreen(ctx *gift.Context, st *states) gift.View {
 
 	back := glassIcon(outline.ChevronLeft, "Zurück zu den Fotos", ui.ColorLabel, func() {
 		a.selected = append([]photo.ID(nil), a.studio...)
-		a.st.screen.Set(ScreenLibrary)
+		a.open(appLibrary)
 	})
 	add := glassIcon(outline.Plus, "Fotos hinzufügen", ui.ColorLabel, func() {
 		a.selected = append([]photo.ID(nil), a.studio...)
@@ -63,7 +63,7 @@ func (a *App) studioScreen(ctx *gift.Context, st *states) gift.View {
 	clearAll := glassIcon(outline.TrashBin, "Leeren", red, func() {
 		a.studio = nil
 		st.selection.Set(st.selection.Get() + 1)
-		st.screen.Set(ScreenHome)
+		a.home()
 	})
 
 	group := func(items ...gift.View) gift.View {
@@ -87,7 +87,7 @@ func (a *App) studioScreen(ctx *gift.Context, st *states) gift.View {
 				grow(gift.Component("preview", func(ctx *gift.Context) gift.View { return a.studioPreview(ctx, st) })),
 				xgift.Fill(gift.Component("inspector", func(ctx *gift.Context) gift.View { return a.inspector(ctx, st, sheets) })).Width(u(inspectorWidth())),
 			).Gap(u(pick(18, 10))).Flex(1),
-		).Gap(u(pick(12, 8))).PaddingInsets(geom.Insets{Left: pad, Right: pad, Top: u(statusBarHeight() + pick(4, 2)), Bottom: pad})),
+		).Gap(u(pick(12, 8))).PaddingInsets(geom.Insets{Left: pad, Right: pad, Top: u(pick(4, 2)), Bottom: pad})),
 	).Flex(1)
 }
 
@@ -128,15 +128,11 @@ func inspectorWidth() float32 { return pick(380, clamp(vw()*0.4, 280, 340)) }
 // Innenrand und den Rahmen des aktiven Bildes.
 func filmThumb() float32 { return filmstripWidth() - 2*pick(12, 8) - 2*4 }
 
-// statusBarHeight ist die Höhe der Statuszeile über allen Bildschirmen des
-// Heimbetriebs.
-func statusBarHeight() float32 { return pick(34, 28) }
-
 // paperSize ist die Größe des Vorschaublattes im Verhältnis 2 : 3, so groß
 // wie der Platz zwischen Filmstreifen und Gestaltung es erlaubt.
 func paperSize(landscape bool) (float32, float32) {
 	availW := vw() - filmstripWidth() - inspectorWidth() - 2*pick(32, 16)
-	availH := vh() - statusBarHeight() - studioHeader() - pick(80, 52)
+	availH := vh() - pick(34, 28) - studioHeader() - pick(80, 52)
 
 	long := min(float32(450), max(availH, 120))
 	if landscape {
@@ -193,7 +189,7 @@ func (a *App) openLibraryKeep(scope photo.Scope) {
 	a.st.libScope.Set(scope)
 	a.st.libSource.Set("")
 	a.st.selection.Set(a.st.selection.Get() + 1)
-	a.st.screen.Set(ScreenLibrary)
+	a.open(appLibrary)
 }
 
 // sheetPhotos liefert die Fotos des Blattes, auf dem das aktive Foto liegt.
