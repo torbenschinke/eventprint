@@ -3,9 +3,9 @@
 # Baut alle Anwendungen und leitet das speclink-Dokument ab.
 #
 # Dies ist die vollständige Schleife für Entwicklung und CI. Sie ist bewusst
-# gründlich und entsprechend langsam. Die Produktionsmaschine baut beim
-# Hochfahren mit scripts/update.sh nur die Binärdateien; die Prüfung gehört
-# dorthin, wo jemand auf sie reagieren kann.
+# gründlich und entsprechend langsam. Die Box baut beim Hochfahren über den
+# kiosk-installer von gift nur die Binärdatei (cmd/gift-app/install.yml); die
+# Prüfung gehört dorthin, wo jemand auf sie reagieren kann.
 #
 # Reihenfolge ist vorgegeben und nicht verhandelbar:
 #   go build  ->  go test | speclink evidence  ->  speclink verify  ->  generate

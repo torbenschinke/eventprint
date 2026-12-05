@@ -135,73 +135,72 @@ umformuliert, verfällt der Nachweis und muss neu erbracht werden.
 
 ## Installation auf einem Raspberry Pi
 
-Auf einem frischen Raspberry Pi OS oder Debian, als root:
+Eingerichtet und aktuell gehalten wird die Box vom
+[kiosk-installer von gift](https://gift.dev/docs/concepts/kiosks/#installation-and-updates).
+Auf einem frischen Raspberry Pi OS (Debian 13) mit Go:
 
 ```bash
-git clone https://github.com/torbenschinke/eventprint.git
-cd eventprint
-sudo ./scripts/install.sh --dry-run     # zeigt nur, was geschähe
-sudo ./scripts/install.sh
+sudo apt install golang-go
+sudo go run github.com/worldiety/gift/cmd/kiosk-installer@latest github.com/torbenschinke/eventprint/cmd/gift-app install
 ```
+
+Der Installer liest [`cmd/gift-app/install.yml`](cmd/gift-app/install.yml):
+Er installiert die Pakete von dort, klont das Repository, baut `gift-app`,
+führt [`deploy/setup.sh`](deploy/setup.sh) aus, macht eventprint zum Kiosk
+der Box anstelle des Desktops und startet neu. `deploy/setup.sh` richtet ein,
+was eventprint darüber hinaus braucht: die Kamera-Regeln, das dauerhafte
+Journal, die Anzeige und die Druckerwarteschlange, sobald ein Drucker am USB
+hängt.
 
 Danach liegen dort:
 
 | Ort | Inhalt |
 |---|---|
-| `/opt/eventprint` | Arbeitskopie des Repositories |
+| `/usr/local/bin/eventprint` | die Fotobox |
 | `/var/lib/eventprint` | Daten: Fotos, Druckaufträge, Archiv der Originale |
-| `/etc/default/eventprint` | Umgebung der Dienste, von Hand änderbar |
-| `eventprint.service` | die Fotobox |
-| `eventprint-update.service` | holt beim Hochfahren den aktuellen Stand |
+| `/etc/default/eventprint` | Einstellungen dieser Box, von Hand änderbar |
+| `eventprint-kiosk.service` | die Kiosk-Sitzung: labwc mit eventprint, als root |
+| `gift-kiosk-installer.service` | holt bei jedem Start den aktuellen Stand |
 
-Der Dienst läuft als eigener Nutzer `eventprint` in den Gruppen `lp`,
-`lpadmin`, `plugdev` und `video`. `lpadmin` ist die SystemGroup von CUPS und
-nicht verzichtbar: nur damit darf die Fotobox die Fehlerbehandlung ihrer
-Warteschlange auf `abort-job` stellen. Seine Daten legt der Dienst unter
-`StateDirectory` ab, das systemd auf `/var/lib/eventprint` setzt und das nago
-von sich aus auswertet.
+Was nur diese Box betrifft und nicht ins Repository gehört, die
+Druckerwarteschlange, der Upload-Token, das NAS, steht in
+`/etc/default/eventprint`; eventprint liest die Datei bei jedem Start.
+`deploy/setup.sh` legt sie mit allen Schlüsseln als Kommentar an und trägt
+den Drucker ein, sobald seine Warteschlange steht. `sudo gift-kiosk-installer
+status` zeigt, was installiert ist, `sudo gift-kiosk-installer uninstall`
+macht die Box wieder zum Desktop.
 
-Das Einrichten des Druckers gehört **nicht** dazu — das hängt am Gerät und an
-seiner Seriennummer, siehe [DRUCKER.md](DRUCKER.md).
+Eine Box mit der früheren Einrichtung (`scripts/install.sh`) stellt derselbe
+Befehl um: `deploy/setup.sh` entfernt die alten Units und holt die
+lightdm-Einstellung von vorher zurück. Die Daten unter `/var/lib/eventprint`
+und `/etc/default/eventprint` bleiben.
 
-Scheitert der Bau an gocv, ist fast immer die OpenCV-Fassung der Distribution
-älter als die, gegen die gocv übersetzt. Dann hilft:
-
-```bash
-sudo ./scripts/install.sh --no-facecrop
-```
-
-Die Fotobox läuft damit ohne Gesichtserkennung; der Bildausschnitt ist dann
-durchgehend mittig, also genau das Verhalten, das auch die Erkennung ohne
-Treffer zeigt.
+Die Gesichtserkennung braucht OpenCV, gegen das gocv übersetzt; die Fassung
+von Debian 13 ist älter als die, für die gocv geschrieben ist. Scheitert der
+Bau daran, setzt man in `install.yml` `build: {tags: [nofacecrop]}`. Die
+Fotobox läuft dann ohne Gesichtserkennung; der Bildausschnitt ist durchgehend
+mittig, also genau das Verhalten, das auch die Erkennung ohne Treffer zeigt.
 
 ### Aktuell bleiben
 
-`eventprint-update.service` läuft vor der Fotobox und holt den Stand von
-`origin/<branch>`. Hat sich nichts geändert, endet er sofort; sonst baut er neu.
+Bei jedem Start zeigt die Box ihr Hintergrundbild, während
+`gift-kiosk-installer.service` den Stand von `origin/master` holt. Hat sich
+nichts geändert, startet eventprint sofort; sonst baut der Installer neu,
+führt `deploy/setup.sh` aus und startet dann den neuen Stand.
 
-Zwei Regeln bestimmen das Verhalten:
-
-* **Der Dienst startet immer.** `update.sh` endet grundsätzlich mit Erfolg, und
-  die Unit ist über `Wants=` verknüpft, nicht über `Requires=`. Kein Netz auf
-  einer Feier ist der Normalfall, kein Fehlerfall.
-* **Es bleibt immer eine lauffähige Binärdatei da.** Gebaut wird neben den
-  laufenden Stand und erst nach Erfolg umgehängt.
+* **eventprint startet immer.** Kein Netz auf einer Feier ist der Normalfall,
+  kein Fehlerfall: Ein gescheitertes Update lässt den installierten Stand
+  stehen, und der nächste Start versucht es wieder.
+* **Es bleibt immer eine lauffähige Binärdatei da.** Gebaut wird neben dem
+  laufenden Stand und erst nach Erfolg getauscht.
 
 Geprüft wird beim Hochfahren nicht. Ein roter Testlauf um 18 Uhr auf einem
 Raspberry Pi stünde niemandem zur Verfügung, und die Feier begänne trotzdem.
 Dafür ist `scripts/build.sh` da.
 
-Das Gerät ist ein Abbild des Repositories, keine Arbeitskopie: `update.sh`
-setzt mit `git reset --hard` auf den Stand der Gegenseite. Lokale Änderungen
-unter `/opt/eventprint` gehen dabei verloren.
-
-Damit das nicht das falsche Verzeichnis trifft, bricht `update.sh` ab, sobald
-das Arbeitsverzeichnis lokale Änderungen hat. Ein Gerätecheckout hat nie
-welche; ein Entwicklungsverzeichnis immer. Das Skript bezieht sein Ziel aus
-seinem eigenen Ort, nicht aus dem Arbeitsverzeichnis des Aufrufers — ein Aufruf
-mit absolutem Pfad aus einem anderen Verzeichnis heraus meint also weiterhin
-den Checkout, in dem das Skript liegt.
+Die Arbeitskopie der Box liegt unter `/var/lib/gift-kiosk-installer/src` und
+ist ein Abbild des Repositories: Der Installer setzt sie mit
+`git reset --hard` auf den Stand der Gegenseite.
 
 ## Einrichten
 
@@ -384,8 +383,7 @@ Aufnahme unbemerkt verloren ging.
 
 ### Wenn Aufnahmen ausbleiben
 
-Zwei Ursachen sind bekannt, beide stellt `scripts/provision.sh` bei jedem
-Hochfahren ab:
+Zwei Ursachen sind bekannt, beide stellt `deploy/setup.sh` ab:
 
 Der **Volume-Monitor von GVFS** greift jede PTP-Kamera ab, sobald sie am Bus
 auftaucht, und hält sie fest; `gphoto2` meldet dann `Could not claim the USB
@@ -408,48 +406,43 @@ Drucker, Touchscreen und Tastatur mit. Die Einstellung gehört deshalb auf
 USB-Hub mit eigenem Netzteil.
 
 Zur Prüfung meldet `gphoto2 --auto-detect` die Kamera, und
-`journalctl -u eventprint -f` zeigt `camera connected` beziehungsweise
+`journalctl -t eventprint -f` zeigt `camera connected` beziehungsweise
 `camera tethering dropped`.
 
 ## Wie Änderungen auf die Box kommen
 
-Beim Hochfahren laufen drei Dienste nacheinander:
+Pushen auf `master` und die Box neu starten, das ist alles. Beim Start holt
+`gift-kiosk-installer.service` den neuen Stand, baut ihn und führt
+`deploy/setup.sh` als root aus, bevor eventprint startet. So ist auch
+Systemkonfiguration per `git push` zustellbar: udev-Regeln, die
+Journal-Einstellung, das Stilllegen des Volume-Monitors, Pakete in
+`install.yml`. Beim ersten Einsatz stand die Box im Gastnetz hinter NAT, und
+die Reparatur kostete eine Autofahrt.
 
-```
-eventprint-update.service      holt origin/master und baut neu
-eventprint-provision.service   gleicht die Systemkonfiguration an
-eventprint.service             die Fotobox selbst
-```
-
-`update.sh` läuft **unprivilegiert** und tauscht nur die Binärdatei.
-`provision.sh` läuft **als root** und richtet alles, was das nicht kann: udev-
-Regeln, die Journal-Einstellung, das Stilllegen des Volume-Monitors — und die
-systemd-Units selbst, einschließlich seiner eigenen.
-
-Damit ist auch Systemkonfiguration per `git push` zustellbar: pushen, jemanden
-vor Ort den Strom ziehen lassen, fertig. Vorher ging das nur mit root vor dem
-Gerät, und beim ersten Einsatz stand die Box im Gastnetz hinter NAT — die
-Reparatur kostete eine Autofahrt.
-
-Die Reihenfolge ist wichtiger, als sie aussieht: `provision.sh` stammt aus dem
-Repository, und der Updater ist es, der das Repository aktualisiert. Liefe das
-Provisioning zuerst, arbeitete es mit dem Skript des vorherigen Standes, und
-eine Änderung daran bräuchte zwei Neustarts.
+`deploy/setup.sh` läuft nach jedem Bau einer neuen Revision und muss deshalb
+wiederholbar sein; es ändert nichts, was schon stimmt. Über SSH geht ein
+Update auch ohne Neustart: `sudo gift-kiosk-installer update -restart`.
 
 **Der Preis ist benannt und angenommen:** Wer auf `master` pushen kann, führt
 auf der Box Befehle als root aus.
 
 Rückweg bei einem fehlerhaften Stand: `git revert`, pushen, erneut den Strom
-ziehen lassen. `update.sh` endet immer mit Erfolg und behält im Zweifel die
-alte Binärdatei, die Box bleibt also startfähig.
+ziehen lassen. Ein gescheiterter Bau lässt die alte Binärdatei stehen, die
+Box bleibt also startfähig.
 
 ### Logs
 
+```bash
+journalctl -b -t eventprint                       # die Fotobox
+journalctl -b -u gift-kiosk-installer             # das Update beim Start
+journalctl -b -t eventprint-kiosk-display         # die Anzeige
+```
+
 Raspberry Pi OS hält das Journal im RAM, um die SD-Karte zu schonen
 (`40-rpi-volatile-storage.conf`). Nach der ersten Veranstaltung war das Journal
-des Abends damit verloren, bevor jemand hineinsehen konnte. `provision.sh` legt
-deshalb `99-eventprint-persistent.conf` an — die `99` ist wesentlich, eine `10`
-wäre gegen die `40` der Distribution wirkungslos.
+des Abends damit verloren, bevor jemand hineinsehen konnte. `deploy/setup.sh`
+legt deshalb `99-eventprint-persistent.conf` an — die `99` ist wesentlich,
+eine `10` wäre gegen die `40` der Distribution wirkungslos.
 
 Unter **Einstellungen → Fotobox → Kamera** lässt sich der automatische Druck
 abschalten und das Standardlayout wählen. Standardmäßig wird jede Aufnahme
@@ -477,8 +470,8 @@ die Feier wählen, **kopieren**, **auswerfen**. Im Kiosk geht das über die
 Betreuung. Die Fotos landen in `eventprint/<Datum> <Feier>/` und heißen
 `<Aufnahmezeit>_<ursprünglicher Name>`; ein abgebrochener Vorgang lässt sich
 wiederholen, schon kopierte Dateien werden übersprungen. Das Gerät hängt den
-Stick über udisks ein; die nötige polkit-Freigabe steht in
-`deploy/polkit/51-eventprint-udisks.rules`.
+Stick über udisks ein; eventprint läuft als root und braucht dafür keine
+polkit-Freigabe.
 
 ## Aufbau
 
@@ -533,10 +526,11 @@ Einige Entscheidungen, die beim Lesen sonst überraschen:
   Datei bleibt, was Kamera oder Handy geliefert haben.
 * **Das gerenderte JPEG bekommt ein JFIF-Segment**, sonst erkennt CUPS den
   Typ nicht; siehe [DRUCKER.md](DRUCKER.md).
-* **Die Oberfläche läuft im Dienst, nicht in der Sitzung.** `eventprint.service`
-  startet `gift-app` als Nutzer `eventprint` und zeichnet in die X-Sitzung des
-  Kiosk-Nutzers, die ihm das mit `xhost` erlaubt. So behält der Dienst seine
-  Daten, seine polkit-Freigaben und einen Aufpasser, der ihn neu startet.
+* **Die Oberfläche ist die Sitzung.** `eventprint-kiosk.service` startet
+  labwc als root auf dem ersten Terminal und darin eventprint als einziges
+  Programm, mit `deploy/displays.sh` daneben; endet eventprint, startet
+  systemd beides neu. Der Kiosk von gift trägt Statusleiste,
+  Kontrollzentrum und Einstellungen bei.
 
 ## Druckqualität
 
@@ -612,12 +606,13 @@ sudo cupsenable CZ01               # angehaltenen Drucker freigeben
 
 ### Bildschirm
 
-`install.sh` richtet ein eigenes, eingeschränktes Konto `fotobox` ein:
-gesperrtes Passwort, kein sudo. Es meldet sich automatisch in einer
-labwc-Sitzung an, die nur den Bildschirm bereitstellt, das Panel dreht, einen
-Fernseher spiegelt und `eventprint` per `xhost +SI:localuser:eventprint` in
-Xwayland zeichnen lässt. `provision.sh` stellt die Anmeldung bei jedem Start
-wieder darauf ein, falls raspi-config sie verstellt hat.
+Der Kiosk von gift nimmt den Platz des Desktops ein: `eventprint-kiosk.service`
+startet labwc als root auf dem ersten Terminal, ohne Anmeldung, ohne Leiste und
+ohne Menü, mit eventprint als einzigem Programm. Daneben läuft
+`eventprint-displays` (`deploy/displays.sh`), das das Panel ins Querformat dreht
+und einen Fernseher spiegelt. Hinter eventprint zeigt die Sitzung das
+Hintergrundbild aus `cmd/gift-app/img`, beim Start, während eines Updates und
+wenn eventprint neu startet.
 
 **Wayland statt X11, wegen des Pi 5.** Dort rendert die GPU, das DSI-Panel
 hängt aber am RP1. X11 kopiert jedes Bild in den laufenden Bildschirm, und
@@ -628,23 +623,20 @@ er dieselbe Fläche zeigt. labwc läuft mit einer `rc.xml` **ohne Tastenbindung,
 die etwas tut** – der Raspberry Pi 400 ist selbst eine Tastatur.
 
 **Touch-Abfrage.** Der Touch-Controller des Touch Display 2 wird per Timer
-abgefragt, ab Werk mit rund 40 Hz, und das Ziehen ruckelte. Eine udev-Regel
-stellt die Abfrage auf 4 ms.
+abgefragt, ab Werk mit rund 40 Hz, und das Ziehen ruckelte. Der Kiosk von
+gift stellt die Abfrage per udev-Regel auf 4 ms.
 
 ### Wenn der Bildschirm schwarz bleibt
 
 ```bash
-journalctl -b -u eventprint -t eventprint-kiosk -t eventprint-kiosk-display
+sudo gift-kiosk-installer status
+journalctl -b -u eventprint-kiosk -u gift-kiosk-installer -t eventprint -t eventprint-kiosk-display
 ```
 
-Nach dem Einschalten dauert es rund eine Minute, bis die Oberfläche steht:
-Erst holt `eventprint-update.service` den aktuellen Stand, dann startet der
-Dienst. Solange die Sitzung noch nicht steht, scheitert sein Start am
-fehlenden Bildschirm, und systemd versucht es nach drei Sekunden erneut.
-
-`lightdm` liest `/etc/lightdm/lightdm.conf` **zuletzt**; eine Datei in
-`lightdm.conf.d` wird davon überschrieben. Was tatsächlich gilt, verrät
-`sudo lightdm --show-config`.
+Nach dem Einschalten steht sofort das Hintergrundbild; eventprint folgt,
+sobald `gift-kiosk-installer.service` den Stand geholt und, wenn er neu ist,
+gebaut hat. Ohne Netz sind das einige Sekunden, nach einem Push einige
+Minuten.
 
 ### Betreuer-PIN
 
@@ -659,7 +651,7 @@ Minuten. Eine Freischaltung verfällt nach zehn Minuten.
 
 ### Drucker
 
-Die CUPS-Warteschlange richtet `install.sh` selbst ein: `lpinfo` liefert das
+Die CUPS-Warteschlange richtet `deploy/setup.sh` selbst ein: `lpinfo` liefert das
 USB-Ziel, daraus folgt die Gutenprint-PPD. Findet das Skript keinen oder
 mehrere Drucker, richtet es **nichts** ein und sagt das.
 

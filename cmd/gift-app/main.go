@@ -117,8 +117,8 @@ func run() error {
 		width, height = w, h
 	}
 
-	// Die Box startet eventprint über ihre eigene Sitzung (deploy/kiosk) im
-	// Vollbild; der Kiosk von gift liefert den Rahmen: Statusleiste,
+	// Die Box startet eventprint als Kiosk von gift (install.yml) im
+	// Vollbild; der Kiosk liefert auch den Rahmen: Statusleiste,
 	// Kontrollzentrum, Dock, Einstellungen und den geführten Zugriff der
 	// Feier.
 	if !*window {

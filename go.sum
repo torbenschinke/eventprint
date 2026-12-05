@@ -64,6 +64,8 @@ github.com/worldiety/enum v0.0.0-20250415071812-195794096336 h1:5GA/jISeRFoiVDYu
 github.com/worldiety/enum v0.0.0-20250415071812-195794096336/go.mod h1:0uP0UsAlDy6HB1ZaikFmvMHbrp+ZajhhsOBgzUg0KPY=
 github.com/worldiety/gift v0.0.0-20261201161205-2fa8ab45781a h1:MJIk7RVBZR5ttM5Zcntz4vghcOdfgV2QIQO1M4qm+UA=
 github.com/worldiety/gift v0.0.0-20261201161205-2fa8ab45781a/go.mod h1:ivFWqXKxk8bRsZk107WRbeOa9/oGiOLVaHErvJz4ODQ=
+github.com/worldiety/gift v0.0.0-20261205121719-c4e5bfdb30db h1:0bX7qBAuYaSP0STh+coGO6HYcPvE1lQx7e9EHcp37qg=
+github.com/worldiety/gift v0.0.0-20261205121719-c4e5bfdb30db/go.mod h1:GxePMfBtH96/dbWT0pIwlO5ug2VkhllkRamQOJQpSFw=
 github.com/worldiety/i18n v0.0.0-20260303170444-ecc6fa6bdd7a h1:ju7yGsCBtfAIp2Lpi6LLcGQQ4sgZFg+tzMje1yQLSsI=
 github.com/worldiety/i18n v0.0.0-20260303170444-ecc6fa6bdd7a/go.mod h1:5aJpAfnGu9d91kIZyuJenwlHj97wD00IZ8y1CtRLfhQ=
 github.com/worldiety/material-color-utilities v0.0.0-20250324124753-a84b74640c16 h1:9E5bS0EtiWaNaxsjxZtXFQcC95wgjAv6K27qaDhPaJs=
