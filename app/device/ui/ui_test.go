@@ -27,6 +27,7 @@ import (
 	"github.com/torbenschinke/eventprint/app/nas"
 	"github.com/torbenschinke/eventprint/app/photo"
 	"github.com/torbenschinke/eventprint/pkg/xgift"
+	"github.com/torbenschinke/eventprint/requirements/fun/archiv"
 	"github.com/torbenschinke/eventprint/requirements/fun/foto"
 	"github.com/torbenschinke/eventprint/requirements/fun/modus"
 	"github.com/torbenschinke/eventprint/requirements/fun/quellen"
@@ -103,7 +104,7 @@ func newBoxSized(t *testing.T, size geom.Size, opt func(*cfgdevice.Options), see
 		Font: ui.MustFont(ui.FontQuery{Family: inter.Family}),
 	})
 	k.Attach(h.App())
-	face.Fit(size, 1)
+	face.Fit(size)
 	xgift.Install(h.App())
 	b.h, b.k = h, k
 
@@ -315,6 +316,33 @@ func TestSettingsAreChangedOnTheDevice(t *testing.T) {
 	}
 
 	spec.Verified(t, modus.RModusEinstellungen)
+}
+
+// Die Box wird verliehen: Speicher & USB löscht nach einer Rückfrage alle
+// Bilder, private wie die jeder Feier; die Einstellungen bleiben.
+func TestAllPicturesAreDeletedBeforeTheBoxIsLent(t *testing.T) {
+	b := newBox(t, "", "hochzeit")
+	if _, err := b.dev.Device.SaveSettings(b.dev.Subject(), func(s *device.Settings) { s.EventTitle = "Sommerfest" }); err != nil {
+		t.Fatal(err)
+	}
+
+	b.tap("Einstellungen")
+	b.tap("Speicher & USB")
+	b.waitFor(gifttest.ByKey("delete-all")).ScrollIntoView().Click()
+	b.waitFor(gifttest.ByKey("delete-all.confirm")).Click()
+	b.settle()
+
+	all, err := b.dev.Photos.FindAll(b.dev.Subject(), photo.Query{})
+	if err != nil || len(all) != 0 {
+		t.Fatalf("nach dem Löschen noch %d Fotos (%v)", len(all), err)
+	}
+
+	s, err := b.dev.Device.LoadSettings(b.dev.Subject())
+	if err != nil || s.EventTitle != "Sommerfest" {
+		t.Fatalf("Einstellungen danach: Titel %q (%v)", s.EventTitle, err)
+	}
+
+	spec.Verified(t, archiv.RArchivLeeren)
 }
 
 // memNAS ist eine Freigabe im Speicher, die jede Anmeldung annimmt.

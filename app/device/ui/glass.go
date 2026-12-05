@@ -63,19 +63,19 @@ func paneBackground(tint ui.Color) ui.Background {
 	// Flach wie iOS 26/27: Milch und Unschärfe, keine Lichtbrechung am
 	// Rand. Die Kante sind zwei Haarlinien, die gift zeichnet: außen dunkel,
 	// innen ein Glanz, der oben links hell ist und unten rechts kaum.
-	return ui.Glass().Tint(tint).Blur(u(26)).Refraction(0).Highlight(0.9).Grain(0.03)
+	return ui.Glass().Tint(tint).Blur(26).Refraction(0).Highlight(0.9).Grain(0.03)
 }
 
 // paneShadow hebt eine Glasfläche leicht vom Hintergrund ab.
 func paneShadow() ui.Shadow {
-	return ui.Shadow{Blur: u(30), OffsetY: u(10), Color: ui.RGBA(0, 0, 0, 36)}
+	return ui.Shadow{Blur: 30, OffsetY: 10, Color: ui.RGBA(0, 0, 0, 36)}
 }
 
 // glassCard ist eine Karte aus Glas; sie ersetzt card auf Glasbildschirmen.
 func glassCard(children ...gift.View) ui.Stack {
-	return glassPane(u(pick(28, 20)), paneTint(), children...).
-		Padding(u(pick(22, 14))).
-		Gap(u(pick(12, 8)))
+	return glassPane(pick(28, 20), paneTint(), children...).
+		Padding(pick(22, 14)).
+		Gap(pick(12, 8))
 }
 
 // glassPane ist eine Glasfläche mit Radius und Tönung.
@@ -95,9 +95,9 @@ func glassPane(radius float32, tint ui.Color, children ...gift.View) ui.Stack {
 // Statusleiste.
 func glassPill(height float32, content ...gift.View) ui.Stack {
 	s := ui.HStack(content...).
-		Gap(u(7)).
+		Gap(7).
 		Align(geom.Center).
-		PaddingInsets(geom.Insets{Left: u(14), Right: u(14)}).
+		PaddingInsets(geom.Insets{Left: 14, Right: 14}).
 		MinHeight(height).
 		Background(paneBackground(paneTint())).
 		CornerRadius(height / 2)
@@ -110,7 +110,7 @@ func glassPill(height float32, content ...gift.View) ui.Stack {
 
 // caps ist die kleine Überschrift in Großbuchstaben über einer Glaskarte.
 func caps(s string) ui.TextView {
-	return ui.Text(s).FontSize(u(pick(12, 11))).Font(boldFont).Foreground(ui.ColorSecondaryLabel)
+	return ui.Text(s).FontSize(sizeCaption).Font(boldFont).Foreground(ui.ColorSecondaryLabel)
 }
 
 // edgeFade ist der Scroll-Rand von iPadOS 26: Unter einer schwebenden

@@ -17,38 +17,62 @@ import (
 	"github.com/torbenschinke/eventprint/pkg/xgift"
 )
 
-// scale vergrößert alle Maße, compact wählt die kompakten Anordnungen. Beides
-// folgt aus dem Bildschirm, siehe display.go und [App.Fit], und ändert sich
-// nur zwischen zwei Aufbauten der Oberfläche.
+// compact wählt die kompakten Anordnungen, viewport ist die Fläche in
+// logischen Punkten. Beides folgt aus dem Bildschirm, siehe display.go und
+// [App.Fit], und ändert sich nur zwischen zwei Aufbauten der Oberfläche.
+//
+// Die Größe der Punkte wählt der Kiosk von gift: nach der Pixeldichte des
+// Panels, einen Punkt je 1/132 Zoll wie beim iPad, und nach der Skalierung
+// in Einstellungen → Anzeige. Die Oberfläche rechnet nur in Punkten und
+// vergrößert nichts selbst; sonst wüchsen ihre eigenen Maße, die Bausteine
+// von gift – Listenzeilen, Schalter, Tastatur – aber nicht.
 var (
-	scale   float32 = 1
 	compact bool
 
-	// design ist die Fläche in Entwurfspunkten; leer heißt 1280 x 720, der
+	// viewport ist leer bis zur ersten Bemessung; dann gilt 1280 x 720, der
 	// Entwurf, mit dem die Tests laufen.
-	design geom.Size
+	viewport geom.Size
 )
 
-// vw und vh sind Breite und Höhe der Fläche in Entwurfspunkten. Bildschirme,
-// die ihre Anordnung nach dem Platz richten, rechnen damit.
+// vw und vh sind Breite und Höhe der Fläche in Punkten. Bildschirme, die ihre
+// Anordnung nach dem Platz richten, rechnen damit.
 func vw() float32 {
-	if design.W <= 0 {
+	if viewport.W <= 0 {
 		return 1280
 	}
 
-	return design.W
+	return viewport.W
 }
 
 func vh() float32 {
-	if design.H <= 0 {
+	if viewport.H <= 0 {
 		return 720
 	}
 
-	return design.H
+	return viewport.H
 }
 
-// u rechnet ein Entwurfsmaß in logische Punkte um.
-func u(v float32) float32 { return v * scale }
+// Die Schriftgrößen der Box: die Stufen von gift und seinem Kiosk, die denen
+// von iOS folgen. Jeder Text nimmt eine davon und keine Zwischengröße.
+const (
+	sizeCaption    = 12 // Großbuchstaben über Karten, kleine Zähler
+	sizeFootnote   = 13 // Abschnittsköpfe und Fußnoten, wie der Kiosk
+	sizeSubhead    = 15 // Zeilentitel und Begleittext, wie ui.Row
+	sizeBody       = 17 // Text und Knöpfe, wie die Aktionen des Kiosks
+	sizeTitle3     = 20 // Titel einer Karte
+	sizeTitle2     = 22 // Titel eines Blatts oder Dialogs
+	sizeTitle1     = 28 // Titel eines Bildschirms, wie die Einstellungen
+	sizeLargeTitle = 34 // Titel der Feier
+	sizeDisplay    = 64 // große Zahlen: Uhr und Blattzähler
+)
+
+// Die Höhen der Knöpfe: controlHeight für jeden, die Mindestgröße eines
+// Fingerziels in gift, prominentHeight für die Hauptaktion eines
+// Bildschirms.
+const (
+	controlHeight   = ui.ControlHitTarget
+	prominentHeight = 52
+)
 
 var (
 	blue        = ui.RGB(0x0A, 0x66, 0xD9)
@@ -156,17 +180,17 @@ var boldFont = ui.MustFont(ui.FontQuery{Family: inter.Family, Weight: ui.WeightB
 
 // title ist fetter Text in Entwurfsgröße.
 func title(s string, size float32) ui.TextView {
-	return ui.Text(s).FontSize(u(size)).Font(boldFont)
+	return ui.Text(s).FontSize(size).Font(boldFont)
 }
 
 // body ist normaler Text in Entwurfsgröße.
 func body(s string, size float32) ui.TextView {
-	return ui.Text(s).FontSize(u(size))
+	return ui.Text(s).FontSize(size)
 }
 
 // muted ist leiser Begleittext.
 func muted(s string, size float32) ui.TextView {
-	return ui.Text(s).FontSize(u(size)).Foreground(ui.ColorSecondaryLabel)
+	return ui.Text(s).FontSize(size).Foreground(ui.ColorSecondaryLabel)
 }
 
 // pick wählt ein Entwurfsmaß nach der Größenklasse.
@@ -201,22 +225,22 @@ func spacing() float32 { return pick(20, 12) }
 func card(children ...gift.View) ui.Stack {
 	return ui.VStack(children...).
 		Background(ui.ColorSurface).
-		CornerRadius(u(pick(22, 16))).
-		Padding(u(pick(22, 14))).
-		Gap(u(pick(14, 10)))
+		CornerRadius(pick(22, 16)).
+		Padding(pick(22, 14)).
+		Gap(pick(14, 10))
 }
 
 // section ist eine gruppierte Liste mit Überschrift, wie in den Einstellungen.
 func section(header string, rows ...gift.View) gift.View {
 	items := []gift.View{}
 	if header != "" {
-		items = append(items, muted(header, 13).PaddingInsets(geom.Insets{Left: u(16), Top: u(8)}))
+		items = append(items, muted(header, sizeFootnote).PaddingInsets(geom.Insets{Left: 16, Top: 8}))
 	}
 
-	items = append(items, ui.VStack(ui.List(rows...).SeparatorInsets(u(16), 0)).
-		Background(ui.ColorSurface).CornerRadius(u(14)).Clip(true))
+	items = append(items, ui.VStack(ui.List(rows...).SeparatorInsets(16, 0)).
+		Background(ui.ColorSurface).CornerRadius(14).Clip(true))
 
-	return ui.VStack(items...).Gap(u(6))
+	return ui.VStack(items...).Gap(6)
 }
 
 // primary ist die Hauptaktion eines Bildschirms.
@@ -227,55 +251,55 @@ func primary(label string, action func()) ui.ButtonView {
 // filled ist ein flächiger Knopf in beliebiger Farbe.
 // capsule ist der Radius einer Kapsel der Höhe h: Knöpfe sind seit iOS 26
 // vollständig abgerundet.
-func capsule(h float32) float32 { return u(h / 2) }
+func capsule(h float32) float32 { return h / 2 }
 
 // filled ist ein hervorgehobener Knopf wie .glassProminent unter iOS 26:
 // Die Farbe ist kein flacher Anstrich, sondern hat Tiefe – oben ein wenig
 // heller, unten die volle Farbe, darunter ein farbiger, weicher Schatten.
 // Gedrückt hebt er sich, leuchtet von innen und wird heller.
 func filled(label string, face, fg ui.Color, action func()) ui.ButtonView {
-	r := capsule(pick(52, 44))
+	r := capsule(pick(prominentHeight, controlHeight))
 	top, bottom := lighten(face, 0.2), face
-	return ui.Button(ui.Text(label).FontSize(u(pick(17, 16))).Font(boldFont).Foreground(fg), action).
+	return ui.Button(ui.Text(label).FontSize(sizeBody).Font(boldFont).Foreground(fg), action).
 		Style(ui.ButtonStyle{Background: top, BackgroundTo: bottom, Border: noBorder, CornerRadius: r}).
 		HoverStyle(ui.ButtonStyle{Background: top, BackgroundTo: bottom, Border: noBorder, CornerRadius: r}).
 		PressedStyle(ui.ButtonStyle{Background: lighten(face, 0.32), BackgroundTo: lighten(face, 0.12), Border: noBorder, CornerRadius: r}).
 		DisabledStyle(ui.ButtonStyle{Background: ui.Fade(face, 0.35), CornerRadius: r}).
-		Shadow(ui.Shadow{Blur: u(18), OffsetY: u(6), Color: ui.Fade(face, 0.32)}).
+		Shadow(ui.Shadow{Blur: 18, OffsetY: 6, Color: ui.Fade(face, 0.32)}).
 		Lift(true).
-		MinHeight(u(pick(52, 44))).
-		PaddingInsets(geom.Insets{Left: u(pick(22, 16)), Right: u(pick(22, 16))})
+		MinHeight(pick(prominentHeight, controlHeight)).
+		PaddingInsets(geom.Insets{Left: pick(22, 16), Right: pick(22, 16)})
 }
 
 // secondary ist eine Nebenaktion auf heller Fläche.
 func secondary(label string, action func()) ui.ButtonView {
 	face := ui.Fade(ui.ColorAccent, 0.12)
-	r := capsule(pick(48, 44))
-	return ui.Button(ui.Text(label).FontSize(u(16)).Font(boldFont).Foreground(ui.ColorAccent), action).
+	r := capsule(controlHeight)
+	return ui.Button(ui.Text(label).FontSize(sizeBody).Font(boldFont).Foreground(ui.ColorAccent), action).
 		Style(ui.ButtonStyle{Background: face, Border: noBorder, CornerRadius: r}).
 		HoverStyle(ui.ButtonStyle{Background: face, Border: noBorder, CornerRadius: r}).
 		PressedStyle(ui.ButtonStyle{Background: ui.Fade(ui.ColorAccent, 0.25), CornerRadius: r}).
 		Lift(true).
-		MinHeight(u(pick(48, 44))).
-		PaddingInsets(geom.Insets{Left: u(pick(18, 14)), Right: u(pick(18, 14))})
+		MinHeight(controlHeight).
+		PaddingInsets(geom.Insets{Left: pick(18, 14), Right: pick(18, 14)})
 }
 
 // link ist ein Knopf, der nur aus Text besteht.
 func link(label string, action func()) ui.ButtonView {
 	clear := ui.ButtonStyle{Background: ui.ColorClear, Border: noBorder}
-	return ui.Button(ui.Text(label).FontSize(u(16)).Foreground(ui.ColorAccent), action).
+	return ui.Button(ui.Text(label).FontSize(sizeBody).Foreground(ui.ColorAccent), action).
 		Style(clear).HoverStyle(clear).
-		PressedStyle(ui.ButtonStyle{Background: ui.Fade(ui.ColorAccent, 0.1), CornerRadius: u(10)}).
-		MinHeight(ui.ControlHitTarget)
+		PressedStyle(ui.ButtonStyle{Background: ui.Fade(ui.ColorAccent, 0.1), CornerRadius: 10}).
+		MinHeight(controlHeight)
 }
 
 // iconButton ist ein quadratischer Knopf mit Symbol.
 func iconButton(sym ui.Symbol, label string, fg ui.Color, action func()) ui.ButtonView {
-	face := ui.ButtonStyle{Background: ui.Fade(ui.ColorLabel, 0.05), Border: noBorder, CornerRadius: u(24)}
-	return ui.Button(ui.Icon(sym).Size(u(22)).Foreground(fg), action).
+	face := ui.ButtonStyle{Background: ui.Fade(ui.ColorLabel, 0.05), Border: noBorder, CornerRadius: controlHeight / 2}
+	return ui.Button(ui.Icon(sym).Size(22).Foreground(fg), action).
 		Style(face).HoverStyle(face).
-		PressedStyle(ui.ButtonStyle{Background: ui.Fade(ui.ColorLabel, 0.15), CornerRadius: u(24)}).
-		Frame(u(48), u(48)).
+		PressedStyle(ui.ButtonStyle{Background: ui.Fade(ui.ColorLabel, 0.15), CornerRadius: controlHeight / 2}).
+		Frame(controlHeight, controlHeight).
 		Label(label)
 }
 
@@ -298,8 +322,8 @@ func field(tf ui.TextFieldView) ui.TextFieldView {
 	return tf.Background(ui.Fade(ui.ColorLabel, 0.06)).
 		Border(ui.Border{}).
 		FocusRing(ui.Border{}).
-		CornerRadius(u(12)).
-		PaddingInsets(geom.Insets{Left: u(14), Right: u(14)})
+		CornerRadius(12).
+		PaddingInsets(geom.Insets{Left: 14, Right: 14})
 }
 
 // rowField ist ein Textfeld in einer Listenzeile: wie in den Einstellungen
@@ -321,7 +345,7 @@ func grow(v gift.View) xgift.FillView { return xgift.Fill(v).Flex(1) }
 
 // floating hebt eine schwebende Leiste vom unteren Rand ab.
 func floating(v gift.View) gift.View {
-	return ui.VStack(v).PaddingInsets(geom.Insets{Bottom: u(pick(24, 12)), Left: u(12), Right: u(12)})
+	return ui.VStack(v).PaddingInsets(geom.Insets{Bottom: pick(24, 12), Left: 12, Right: 12})
 }
 
 // humane macht aus einem Fehler eine Zeile für Menschen. Fehler von

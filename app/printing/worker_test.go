@@ -1386,6 +1386,10 @@ func TestUseCasesDenyWithoutPermission(t *testing.T) {
 		printing.PermCancel: func(s permission.Auditable) error {
 			return f.uc.Cancel(s, done)
 		},
+		printing.PermForgetFinished: func(s permission.Auditable) error {
+			_, err := f.uc.ForgetFinished(s)
+			return err
+		},
 		printing.PermDiagnose: func(s permission.Auditable) error {
 			_, err := f.uc.Diagnose(s)
 			return err

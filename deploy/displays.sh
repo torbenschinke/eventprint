@@ -30,10 +30,6 @@ PRIMARY="${EVENTPRINT_PRIMARY_OUTPUT:-}"
 # INTERVAL ist der Takt, in dem nach neuen Bildschirmen gesehen wird.
 INTERVAL="${EVENTPRINT_DISPLAY_POLL:-5}"
 
-# DENSITY erzwingt die Pixeldichte der Oberflaeche (1 oder 2). Leer heisst:
-# Die Fotobox bemisst sich selbst.
-DENSITY="${EVENTPRINT_UI_DENSITY:-}"
-
 log() {
   if command -v logger >/dev/null 2>&1; then
     logger -t eventprint-kiosk-display "$*"
@@ -103,11 +99,6 @@ apply() {
     log "spiegele ${o} (${mode}) auf ${primary} (${lw}x${lh}), Skalierung ${scale}"
     wlr-randr --output "${o}" --on --mode "${mode}" --transform normal --pos 0,0 --scale "${scale}"
   done
-
-  if [[ -n "${DENSITY}" ]] && command -v xrdb >/dev/null 2>&1; then
-    printf 'Xft.dpi: %s\n' "$(( 96 * DENSITY ))" | xrdb -merge
-    log "Xft.dpi $(( 96 * DENSITY ))"
-  fi
 }
 
 # --once richtet einmal ein und endet.

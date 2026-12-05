@@ -16,6 +16,7 @@ type UseCases struct {
 	Locate         Locate
 	InspectStorage InspectStorage
 	PurgeEvent     PurgeEvent
+	PurgeAll       PurgeAll
 }
 
 // NewUseCases verdrahtet die Anwendungsfälle mit ihren Abhängigkeiten.
@@ -35,5 +36,6 @@ func NewUseCases(repo Repository, originals Originals) UseCases {
 		Locate:         NewLocate(repo, originals),
 		InspectStorage: NewInspectStorage(originals),
 		PurgeEvent:     NewPurgeEvent(&mutex, repo, originals),
+		PurgeAll:       NewPurgeAll(&mutex, repo, originals),
 	}
 }

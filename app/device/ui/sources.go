@@ -43,20 +43,20 @@ func importBar(n int, hint string, busy bool, fn func()) gift.View {
 		action = "Wird übernommen …"
 	}
 
-	info := gift.View(ui.VStack(title(label, 17), muted(hint, 13).MaxLines(1)).Gap(u(2)).Flex(1))
+	info := gift.View(ui.VStack(title(label, sizeBody), muted(hint, sizeFootnote).MaxLines(1)).Gap(2).Flex(1))
 	if compact {
-		info = title(fmt.Sprintf("%d ausgewählt", n), 15).MaxLines(1).Flex(1)
+		info = title(fmt.Sprintf("%d ausgewählt", n), sizeSubhead).MaxLines(1).Flex(1)
 	}
 
 	return floating(ui.HStack(
 		info,
 		primary(action, fn).Disabled(busy),
-	).Gap(u(12)).Align(geom.Center).
-		PaddingInsets(geom.Insets{Left: u(pick(22, 14)), Right: u(pick(12, 8)), Top: u(pick(10, 6)), Bottom: u(pick(10, 6))}).
-		Background(ui.ColorSurface).CornerRadius(u(22)).
-		Shadow(ui.Shadow{Blur: u(30), OffsetY: u(10), Color: ui.RGBA(0, 0, 0, 60)}).
+	).Gap(12).Align(geom.Center).
+		PaddingInsets(geom.Insets{Left: pick(22, 14), Right: pick(12, 8), Top: pick(10, 6), Bottom: pick(10, 6)}).
+		Background(ui.ColorSurface).CornerRadius(22).
+		Shadow(ui.Shadow{Blur: 30, OffsetY: 10, Color: ui.RGBA(0, 0, 0, 60)}).
 		Border(ui.Border{Width: 1, Color: ui.ColorSeparator}).
-		MaxWidth(u(680)))
+		MaxWidth(680))
 }
 
 // importAsync holt Fotos im Hintergrund und öffnet danach das Druck-Studio.
@@ -118,11 +118,11 @@ func (a *App) usbBrowser(ctx *gift.Context, st *states) gift.View {
 	res.LoadKeyed(stamp, load)
 
 	d := res.Value()
-	headH := u(pick(88, 62))
+	headH := pick(88, 62)
 	header := func(sub string, extra ...gift.View) gift.View {
-		row := []gift.View{ui.VStack(title("USB-Stick", pick(30, 22)), muted(sub, pick(15, 13))).Gap(u(2)).Flex(1)}
-		return ui.HStack(append(row, extra...)...).Gap(u(12)).Align(geom.Center).
-			PaddingInsets(geom.Insets{Top: u(pick(14, 8)), Left: u(pick(32, 16)), Right: u(pick(32, 16)), Bottom: u(8)}).
+		row := []gift.View{ui.VStack(title("USB-Stick", pick(sizeTitle1, sizeTitle2)), muted(sub, pick(sizeSubhead, sizeFootnote))).Gap(2).Flex(1)}
+		return ui.HStack(append(row, extra...)...).Gap(12).Align(geom.Center).
+			PaddingInsets(geom.Insets{Top: pick(14, 8), Left: pick(32, 16), Right: pick(32, 16), Bottom: 8}).
 			MinHeight(headH)
 	}
 
@@ -182,10 +182,10 @@ func (a *App) usbBrowser(ctx *gift.Context, st *states) gift.View {
 	sub := fmt.Sprintf("%s · %s · %d Bilder", drive.Title(), drive.SizeText(), len(d.images))
 
 	grid := ui.ImageGallery(g).
-		Layout(brickRows(u(rowHeight()))).
+		Layout(brickRows(rowHeight())).
 		Tile(tileStyle()).
-		Overscan(u(400)).
-		PaddingInsets(geom.Insets{Top: headH, Left: u(pick(32, 16)), Right: u(pick(32, 16)), Bottom: u(pick(120, 84))}).
+		Overscan(400).
+		PaddingInsets(geom.Insets{Top: headH, Left: pick(32, 16), Right: pick(32, 16), Bottom: pick(120, 84)}).
 		OnSelect(func(id asset.ID) {
 			a.usbSelected = xgift.TouchSelect(g, a.usbSelected, id)
 			selRev.Set(selRev.Get() + 1)
@@ -241,9 +241,9 @@ func (a *App) nasBrowser(ctx *gift.Context, st *states) gift.View {
 	})
 
 	head := func(sub string, extra ...gift.View) gift.View {
-		row := []gift.View{ui.VStack(title("NAS", pick(30, 22)), muted(sub, pick(15, 13)).MaxLines(2)).Gap(u(2)).Flex(1)}
-		return ui.HStack(append(row, extra...)...).Gap(u(12)).Align(geom.Center).
-			PaddingInsets(geom.Insets{Top: u(pick(14, 8)), Left: u(pick(32, 16)), Right: u(pick(32, 16)), Bottom: u(8)})
+		row := []gift.View{ui.VStack(title("NAS", pick(sizeTitle1, sizeTitle2)), muted(sub, pick(sizeSubhead, sizeFootnote)).MaxLines(2)).Gap(2).Flex(1)}
+		return ui.HStack(append(row, extra...)...).Gap(12).Align(geom.Center).
+			PaddingInsets(geom.Insets{Top: pick(14, 8), Left: pick(32, 16), Right: pick(32, 16), Bottom: 8})
 	}
 
 	switch {
@@ -251,9 +251,9 @@ func (a *App) nasBrowser(ctx *gift.Context, st *states) gift.View {
 		return ui.VStack(
 			head("Nicht eingerichtet"),
 			ui.VStack(
-				muted("Trage dein NAS einmal in den Einstellungen ein – Adresse, Benutzer und Kennwort. Danach erscheinen seine Fotos hier.", 17).MaxLines(3),
+				muted("Trage dein NAS einmal in den Einstellungen ein – Adresse, Benutzer und Kennwort. Danach erscheinen seine Fotos hier.", sizeBody).MaxLines(3),
 				primary("Zu den Einstellungen", func() { a.k.OpenPage(pageSources) }),
-			).Gap(u(16)).Padding(u(pick(32, 16))).Align(geom.TopLeading),
+			).Gap(16).Padding(pick(32, 16)).Align(geom.TopLeading),
 			fill(),
 		).Flex(1)
 	case !res.Loaded():
@@ -268,18 +268,18 @@ func (a *App) nasBrowser(ctx *gift.Context, st *states) gift.View {
 	l := res.Value()
 
 	// Der Pfad: die Freigabe, dann jeder Ordner bis hierher.
-	crumbs := []gift.View{xgift.Chip(cfg.Share, l.Dir == ".", u(15), blue, func() { dir.Set(".") })}
+	crumbs := []gift.View{xgift.Chip(cfg.Share, l.Dir == ".", sizeSubhead, blue, func() { dir.Set(".") })}
 	if l.Dir != "." {
 		parts := strings.Split(l.Dir, "/")
 		for i, part := range parts {
 			target := strings.Join(parts[:i+1], "/")
-			crumbs = append(crumbs, muted("›", 17), xgift.Chip(part, i == len(parts)-1, u(15), blue, func() { dir.Set(target) }))
+			crumbs = append(crumbs, muted("›", sizeBody), xgift.Chip(part, i == len(parts)-1, sizeSubhead, blue, func() { dir.Set(target) }))
 		}
 	}
 
 	var folders []gift.View
 	for _, f := range l.Folders {
-		folders = append(folders, xgift.Chip("▸ "+f.Name, false, u(15), blue, func() { dir.Set(f.Path) }))
+		folders = append(folders, xgift.Chip("▸ "+f.Name, false, sizeSubhead, blue, func() { dir.Set(f.Path) }))
 	}
 
 	g := a.gallery("nas")
@@ -326,15 +326,15 @@ func (a *App) nasBrowser(ctx *gift.Context, st *states) gift.View {
 
 	// Titel, Pfad und Unterordner bilden die Kopfzeile, unter der das Raster
 	// durchläuft; ihre Höhe ist fest, damit das Raster weiß, wo es beginnt.
-	headH := u(pick(88, 62)) + u(8) + u(44)
+	headH := pick(88, 62) + 8 + 44
 	rows := []gift.View{
-		ui.VStack(head(sub)).MinHeight(u(pick(88, 62))),
-		ui.HScroll(crumbs...).Gap(u(6)).PaddingInsets(geom.Insets{Left: u(pick(32, 16)), Right: u(pick(32, 16))}).MinHeight(u(44)),
+		ui.VStack(head(sub)).MinHeight(pick(88, 62)),
+		ui.HScroll(crumbs...).Gap(6).PaddingInsets(geom.Insets{Left: pick(32, 16), Right: pick(32, 16)}).MinHeight(controlHeight),
 	}
 
 	if len(folders) > 0 {
-		rows = append(rows, ui.HScroll(folders...).Gap(u(8)).PaddingInsets(geom.Insets{Left: u(pick(32, 16)), Right: u(pick(32, 16))}).MinHeight(u(48)))
-		headH += u(8) + u(48)
+		rows = append(rows, ui.HScroll(folders...).Gap(8).PaddingInsets(geom.Insets{Left: pick(32, 16), Right: pick(32, 16)}).MinHeight(controlHeight))
+		headH += 8 + 48
 	}
 
 	if len(l.Images) == 0 {
@@ -343,13 +343,13 @@ func (a *App) nasBrowser(ctx *gift.Context, st *states) gift.View {
 			hint = "Hier liegen nur Ordner. Tippe oben auf einen, um hineinzusehen."
 		}
 
-		rows = append(rows, muted(hint, 17).MaxLines(2).PaddingInsets(geom.Insets{Left: u(pick(32, 16)), Right: u(pick(32, 16)), Top: u(24)}), fill())
+		rows = append(rows, muted(hint, sizeBody).MaxLines(2).PaddingInsets(geom.Insets{Left: pick(32, 16), Right: pick(32, 16), Top: 24}), fill())
 	} else {
 		grid := ui.ImageGallery(g).
-			Layout(brickRows(u(rowHeight()))).
+			Layout(brickRows(rowHeight())).
 			Tile(tileStyle()).
-			Overscan(u(400)).
-			PaddingInsets(geom.Insets{Left: u(pick(32, 16)), Right: u(pick(32, 16)), Top: headH + u(12), Bottom: u(pick(120, 84))}).
+			Overscan(400).
+			PaddingInsets(geom.Insets{Left: pick(32, 16), Right: pick(32, 16), Top: headH + 12, Bottom: pick(120, 84)}).
 			OnSelect(func(id asset.ID) {
 				a.nasSelected = xgift.TouchSelect(g, a.nasSelected, id)
 				selRev.Set(selRev.Get() + 1)
@@ -357,13 +357,13 @@ func (a *App) nasBrowser(ctx *gift.Context, st *states) gift.View {
 			Flex(1)
 
 		return ui.ZStack(
-			floatingHeader(grid, ui.VStack(rows...).Gap(u(8)), headH),
+			floatingHeader(grid, ui.VStack(rows...).Gap(8), headH),
 			bar,
 		).Align(geom.Bottom).Flex(1)
 	}
 
 	return ui.ZStack(
-		xgift.Fill(ui.VStack(rows...).Gap(u(8))),
+		xgift.Fill(ui.VStack(rows...).Gap(8)),
 		bar,
 	).Align(geom.Bottom).Flex(1)
 }

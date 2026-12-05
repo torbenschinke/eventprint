@@ -6,39 +6,24 @@ import (
 	"github.com/worldiety/gift/geom"
 )
 
-func TestDisplayScale(t *testing.T) {
-	cases := []struct {
+// Die Größenklasse folgt aus der Fläche in Punkten, die der Kiosk von gift
+// nach der Pixeldichte des Panels bemisst.
+func TestTheSizeClassFollowsTheAreaInPoints(t *testing.T) {
+	for _, c := range []struct {
 		name    string
-		px, mm  geom.Size
-		scale   float32
+		v       geom.Size
 		compact bool
 	}{
-		{"Pi 7 Zoll, erste Generation", geom.Sz(800, 480), geom.Sz(154, 86), 1, true},
-		{"7 Zoll 1024x600 ohne Maße", geom.Sz(1024, 600), geom.Sz(0, 0), 1, true},
-		{"7 Zoll 1024x600", geom.Sz(1024, 600), geom.Sz(154, 86), 1.25, true},
-		{"Touch Display 2, 7 Zoll", geom.Sz(1280, 720), geom.Sz(155, 88), 1.5, true},
-		{"Touch Display 2, 5 Zoll", geom.Sz(1280, 720), geom.Sz(111, 62), 1.5, true},
-		{"Touch Display 2 hochkant gemeldet", geom.Sz(1280, 720), geom.Sz(88, 155), 1.5, true},
-		{"10 Zoll 1280x800", geom.Sz(1280, 800), geom.Sz(217, 136), 1.15, false},
-		{"Full-HD 15,6 Zoll", geom.Sz(1920, 1080), geom.Sz(344, 194), 1.05, false},
-		{"Fernseher", geom.Sz(1920, 1080), geom.Sz(1600, 900), 1.5, false},
-		{"Fenster am Schreibtisch", geom.Sz(1280, 720), geom.Sz(0, 0), 1, false},
-	}
-
-	for _, c := range cases {
-		d := display{viewport: c.px, physical: c.mm}
-		if got := d.scale(); got != c.scale || d.compact() != c.compact {
-			t.Errorf("%s: scale %v compact %v, want %v %v", c.name, got, d.compact(), c.scale, c.compact)
+		{"Pi 7 Zoll, erste Generation, 800 x 480 bei 1", geom.Sz(800, 480), true},
+		{"Touch Display 2, 7 Zoll, 1280 x 720 bei 1,5", geom.Sz(853, 480), true},
+		{"10 Zoll 1280 x 800 bei 1,25", geom.Sz(1024, 640), false},
+		{"10 Zoll 1920 x 1200 bei 1,75", geom.Sz(1097, 686), false},
+		{"10 Zoll 1920 x 1200 bei 2,25, größer", geom.Sz(853, 533), true},
+		{"Fenster am Schreibtisch", geom.Sz(1280, 720), false},
+		{"noch nicht bemessen", geom.Size{}, false},
+	} {
+		if got := isCompact(c.v); got != c.compact {
+			t.Errorf("%s: compact %v, want %v", c.name, got, c.compact)
 		}
-	}
-
-	// Mit Dichte 2 zeichnet gift doppelt so groß; der Rest bleibt für u().
-	d := display{viewport: geom.Sz(640, 360), physical: geom.Sz(111, 62), density: 2}
-	if d.scale() != 0.75 || !d.compact() {
-		t.Errorf("density 2: scale %v compact %v, want 0.75 true", d.scale(), d.compact())
-	}
-
-	if got := (display{viewport: geom.Sz(1280, 720), fixed: 2}).scale(); got != 2 {
-		t.Errorf("fixed scale ignored: %v", got)
 	}
 }

@@ -67,3 +67,8 @@ var _ = spec.For[PurgeEvent](
 	spec.Satisfies(archiv.RArchivLoeschen),
 	spec.Help(`Löscht alle Fotos einer Feier; private Fotos bleiben unberührt.`),
 )
+
+var _ = spec.For[PurgeAll](
+	spec.Satisfies(archiv.RArchivLeeren),
+	spec.Help(`Löscht alle Fotos samt Originalen, um die Box weiterzugeben.`),
+)

@@ -24,22 +24,22 @@ import (
 // stehen: Ein Dialog, dessen Knöpfe unter dem Rand liegen, lässt sich auf
 // einem kleinen Panel sonst nicht mehr schließen.
 func sheetCard(width float32, children ...gift.View) gift.View {
-	pad, gap := u(pick(28, 16)), u(pick(16, 10))
-	width = min(width, u(vw()-24))
+	pad, gap := pick(28, 16), pick(16, 10)
+	width = min(width, vw()-24)
 
 	if len(children) < 2 {
 		return ui.VStack(children...).Gap(gap).Padding(pad).Frame(width, geom.Unbounded()).
-			Background(ui.ColorSurface).CornerRadius(u(pick(28, 20)))
+			Background(ui.ColorSurface).CornerRadius(pick(28, 20))
 	}
 
 	head, foot := children[:len(children)-1], children[len(children)-1]
-	room := u(vh()-24) - 2*pad - gap - u(pick(64, 52))
+	room := vh() - 24 - 2*pad - gap - pick(64, 52)
 
 	return ui.VStack(
 		ui.VScroll(ui.VStack(head...).Gap(gap)).MaxHeight(room),
 		foot,
 	).Gap(gap).Padding(pad).Frame(width, geom.Unbounded()).
-		Background(ui.ColorSurface).CornerRadius(u(pick(28, 20)))
+		Background(ui.ColorSurface).CornerRadius(pick(28, 20))
 }
 
 // sheetView zeigt den aktuellen Dialog.
@@ -53,6 +53,8 @@ func (a *App) sheetView(ctx *gift.Context, st *states) gift.View {
 		return gift.Component("export", func(ctx *gift.Context) gift.View { return a.exportSheet(ctx, st) })
 	case SheetConfirmDelete:
 		return a.deleteSheet(st)
+	case SheetDeleteAll:
+		return a.deleteAllSheet(st)
 	case SheetOperator:
 		return gift.Component("operator", func(ctx *gift.Context) gift.View { return a.operatorSheet(ctx, st) })
 	case SheetKioskPrint:
@@ -89,13 +91,13 @@ func (a *App) kioskStartSheet(ctx *gift.Context, st *states) gift.View {
 		}
 
 		rows = append(rows, ui.HStack(
-			ui.Icon(sym).Size(u(pick(26, 22))).Foreground(color),
-			ui.VStack(title(c.Title, pick(16, 15)), muted(c.Detail, 13).MaxLines(2)).Gap(u(2)).Flex(1),
-		).Gap(u(12)).Align(geom.Center).PaddingInsets(geom.Insets{Left: u(14), Right: u(14), Top: u(pick(8, 5)), Bottom: u(pick(8, 5))}))
+			ui.Icon(sym).Size(pick(26, 22)).Foreground(color),
+			ui.VStack(title(c.Title, pick(sizeBody, sizeSubhead)), muted(c.Detail, sizeFootnote).MaxLines(2)).Gap(2).Flex(1),
+		).Gap(12).Align(geom.Center).PaddingInsets(geom.Insets{Left: 14, Right: 14, Top: pick(8, 5), Bottom: pick(8, 5)}))
 	}
 
 	if !res.Loaded() {
-		rows = append(rows, muted("Prüfe Drucker, Papier, Upload und Kamera …", 15).Padding(u(14)))
+		rows = append(rows, muted("Prüfe Drucker, Papier, Upload und Kamera …", sizeSubhead).Padding(14))
 	}
 
 	label := "Kiosk starten"
@@ -103,16 +105,16 @@ func (a *App) kioskStartSheet(ctx *gift.Context, st *states) gift.View {
 		label = "Trotzdem starten"
 	}
 
-	return sheetCard(u(600),
+	return sheetCard(600,
 		ui.HStack(
-			xgift.IconTile(outline.WandMagicSparkles, pink, u(pick(52, 40))),
-			ui.VStack(title("Kiosk starten?", pick(24, 20)), body(name, 15)).Gap(u(2)),
-		).Gap(u(14)).Align(geom.Center),
-		ui.VStack(rows...).Background(ui.ColorBackground).CornerRadius(u(14)),
+			xgift.IconTile(outline.WandMagicSparkles, pink, pick(52, 40)),
+			ui.VStack(title("Kiosk starten?", pick(sizeTitle2, sizeTitle3)), body(name, sizeSubhead)).Gap(2),
+		).Gap(14).Align(geom.Center),
+		ui.VStack(rows...).Background(ui.ColorBackground).CornerRadius(14),
 		ui.HStack(
-			ui.Icon(outline.InfoCircle).Size(u(22)).Foreground(orange),
-			body("Der Kiosk bleibt aktiv, bis du ihn im Kontrollzentrum mit der Betreuer-PIN beendest oder die Box neu startet. Mediathek und Einstellungen sind bis dahin verborgen.", 15).MaxLines(4).Flex(1),
-		).Gap(u(12)).Padding(u(14)).Background(notice).CornerRadius(u(14)),
+			ui.Icon(outline.InfoCircle).Size(22).Foreground(orange),
+			body("Der Kiosk bleibt aktiv, bis du ihn im Kontrollzentrum mit der Betreuer-PIN beendest oder die Box neu startet. Mediathek und Einstellungen sind bis dahin verborgen.", sizeSubhead).MaxLines(4).Flex(1),
+		).Gap(12).Padding(14).Background(notice).CornerRadius(14),
 		ui.HStack(
 			secondary("Abbrechen", func() { a.dismissSheet() }),
 			primary(label, func() {
@@ -122,7 +124,30 @@ func (a *App) kioskStartSheet(ctx *gift.Context, st *states) gift.View {
 
 				a.startParty()
 			}).Flex(1),
-		).Gap(u(12)),
+		).Gap(12),
+	)
+}
+
+// deleteAllSheet bestätigt das Löschen aller Bilder, um die Box zu
+// verleihen.
+func (a *App) deleteAllSheet(st *states) gift.View {
+	return sheetCard(480,
+		title("Alle Bilder löschen?", sizeTitle2),
+		body("Alle Fotos mit ihren Originalen, die Vorschaubilder und die abgeschlossenen Druckaufträge werden von der Box entfernt. WLAN, Upload-Dienst, Drucker und Kiosk bleiben eingestellt. Das lässt sich nicht rückgängig machen.", sizeBody).MaxLines(5),
+		ui.HStack(
+			secondary("Abbrechen", func() { a.dismissSheet() }),
+			filled("Alle löschen", red, white, func() {
+				n, err := a.dev.DeleteAllPictures(a.dev.Subject())
+				if a.fail(err) {
+					return
+				}
+
+				a.clearSelection()
+				a.photosChanged()
+				a.dismissSheet()
+				a.show(fmt.Sprintf("%d %s gelöscht.", n, plural(n, "Foto", "Fotos")))
+			}).Key("delete-all.confirm").Flex(1),
+		).Gap(12),
 	)
 }
 
@@ -130,9 +155,9 @@ func (a *App) kioskStartSheet(ctx *gift.Context, st *states) gift.View {
 func (a *App) deleteSheet(st *states) gift.View {
 	n := len(a.selected)
 
-	return sheetCard(u(480),
-		title(fmt.Sprintf("%d %s löschen?", n, plural(n, "Foto", "Fotos")), 22),
-		body("Die Originale werden von der Box entfernt. Das lässt sich nicht rückgängig machen.", 16).MaxLines(3),
+	return sheetCard(480,
+		title(fmt.Sprintf("%d %s löschen?", n, plural(n, "Foto", "Fotos")), sizeTitle2),
+		body("Die Originale werden von der Box entfernt. Das lässt sich nicht rückgängig machen.", sizeBody).MaxLines(3),
 		ui.HStack(
 			secondary("Abbrechen", func() { a.dismissSheet() }),
 			filled("Löschen", red, white, func() {
@@ -144,7 +169,7 @@ func (a *App) deleteSheet(st *states) gift.View {
 				a.photosChanged()
 				a.dismissSheet()
 			}).Flex(1),
-		).Gap(u(12)),
+		).Gap(12),
 	)
 }
 
@@ -174,22 +199,22 @@ func (a *App) exportSheet(ctx *gift.Context, st *states) gift.View {
 	var status gift.View
 	switch {
 	case ctx.Read(report) != "":
-		status = body(report.Get(), 16).MaxLines(4)
+		status = body(report.Get(), sizeBody).MaxLines(4)
 	case ctx.Read(progress) != "":
-		status = ui.VStack(body(progress.Get(), 16), ui.ProgressBar(0).Indeterminate().Frame(geom.Unbounded(), u(6))).Gap(u(8))
+		status = ui.VStack(body(progress.Get(), sizeBody), ui.ProgressBar(0).Indeterminate().Frame(geom.Unbounded(), 6)).Gap(8)
 	case res.Err() != nil:
-		status = body(humane(res.Err()), 16).Foreground(red).MaxLines(3)
+		status = body(humane(res.Err()), sizeBody).Foreground(red).MaxLines(3)
 	case len(plan.drives) == 0:
 		status = ui.HStack(
-			ui.Icon(outline.ArchiveArrowDown).Size(u(28)).Foreground(ui.ColorSecondaryLabel),
-			body("Bitte einen USB-Stick einstecken. Er wird von selbst erkannt.", 16).MaxLines(2).Flex(1),
-		).Gap(u(12)).Align(geom.Center)
+			ui.Icon(outline.ArchiveArrowDown).Size(28).Foreground(ui.ColorSecondaryLabel),
+			body("Bitte einen USB-Stick einstecken. Er wird von selbst erkannt.", sizeBody).MaxLines(2).Flex(1),
+		).Gap(12).Align(geom.Center)
 	default:
 		d := plan.drives[0]
 		status = ui.HStack(
-			ui.Icon(outline.ArchiveArrowDown).Size(u(28)).Foreground(green),
-			ui.VStack(title(d.Title(), 17), muted(d.SizeText()+" · "+d.FSType, 13)).Gap(u(2)).Flex(1),
-		).Gap(u(12)).Align(geom.Center)
+			ui.Icon(outline.ArchiveArrowDown).Size(28).Foreground(green),
+			ui.VStack(title(d.Title(), sizeBody), muted(d.SizeText()+" · "+d.FSType, sizeFootnote)).Gap(2).Flex(1),
+		).Gap(12).Align(geom.Center)
 	}
 
 	actions := []gift.View{secondary("Schließen", func() { a.dismissSheet() })}
@@ -224,11 +249,11 @@ func (a *App) exportSheet(ctx *gift.Context, st *states) gift.View {
 		}).Flex(1))
 	}
 
-	return sheetCard(u(600),
-		title("Auf USB-Stick kopieren", 24),
-		muted(fmt.Sprintf("%d %s · Ordner „%s“", len(plan.files), plural(len(plan.files), "Foto", "Fotos"), plan.folder), 15).MaxLines(2),
-		ui.VStack(status).Padding(u(16)).Background(ui.ColorBackground).CornerRadius(u(14)),
-		ui.HStack(actions...).Gap(u(12)),
+	return sheetCard(600,
+		title("Auf USB-Stick kopieren", sizeTitle2),
+		muted(fmt.Sprintf("%d %s · Ordner „%s“", len(plan.files), plural(len(plan.files), "Foto", "Fotos"), plan.folder), sizeSubhead).MaxLines(2),
+		ui.VStack(status).Padding(16).Background(ui.ColorBackground).CornerRadius(14),
+		ui.HStack(actions...).Gap(12),
 	)
 }
 

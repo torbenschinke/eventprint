@@ -127,10 +127,10 @@ func (a *App) homeScreen(ctx *gift.Context, st *states) gift.View {
 	inbox := inner * 0.46
 
 	widgets := xgift.HStretch(
-		xgift.Fill(a.inboxWidget(st, d, inbox)).Width(u(inbox)),
+		xgift.Fill(a.inboxWidget(st, d, inbox)).Width(inbox),
 		xgift.Fill(a.printerWidget(st, d)).Flex(0.8),
 		xgift.Fill(a.phoneWidget(d)).Flex(1.2),
-	).Gap(u(gap)).Flex(1)
+	).Gap(gap).Flex(1)
 
 	return ui.VStack(
 		ui.HStack(
@@ -139,8 +139,8 @@ func (a *App) homeScreen(ctx *gift.Context, st *states) gift.View {
 			a.kioskWidget(st, d),
 		).Align(geom.Top),
 		widgets,
-	).Gap(u(gap)).
-		PaddingInsets(geom.Insets{Top: u(pick(8, 2)), Left: u(pad), Right: u(pad), Bottom: u(pick(20, 10))})
+	).Gap(gap).
+		PaddingInsets(geom.Insets{Top: pick(8, 2), Left: pad, Right: pad, Bottom: pick(20, 10)})
 }
 
 // greeting ist die Uhrzeit groß wie auf einem Sperrbildschirm und darunter,
@@ -155,9 +155,9 @@ func (a *App) greeting(d homeData) gift.View {
 	}
 
 	return ui.VStack(
-		ui.Text(time.Now().Format("15:04")).FontSize(u(pick(84, 50))).Font(boldFont),
-		ui.Text(line).FontSize(u(pick(19, 15))).Font(boldFont).Foreground(ui.ColorSecondaryLabel),
-	).Gap(u(pick(2, 0))).Align(geom.Leading).PaddingInsets(geom.Insets{Left: u(4)})
+		ui.Text(time.Now().Format("15:04")).FontSize(pick(sizeDisplay, sizeLargeTitle)).Font(boldFont),
+		ui.Text(line).FontSize(pick(sizeTitle3, sizeSubhead)).Font(boldFont).Foreground(ui.ColorSecondaryLabel),
+	).Gap(pick(2, 0)).Align(geom.Leading).PaddingInsets(geom.Insets{Left: 4})
 }
 
 func (a *App) loadHome() (homeData, error) {
@@ -208,12 +208,12 @@ func (a *App) inboxWidget(st *states, d homeData, width float32) gift.View {
 			break
 		}
 
-		thumbs = append(thumbs, thumb(loc.Path, u(edge)).CornerRadius(u(edge/8)).
-			Shadow(ui.Shadow{Blur: u(14), OffsetY: u(5), Color: ui.RGBA(0, 0, 0, 45)}))
+		thumbs = append(thumbs, thumb(loc.Path, edge).CornerRadius(edge/8).
+			Shadow(ui.Shadow{Blur: 14, OffsetY: 5, Color: ui.RGBA(0, 0, 0, 45)}))
 	}
 
 	if len(thumbs) == 0 {
-		thumbs = append(thumbs, muted("Noch nichts angekommen. Scanne den QR-Code mit dem Handy, um Fotos zu senden.", pick(16, 14)).MaxLines(3).Flex(1).MinHeight(u(edge)))
+		thumbs = append(thumbs, muted("Noch nichts angekommen. Scanne den QR-Code mit dem Handy, um Fotos zu senden.", pick(sizeBody, sizeSubhead)).MaxLines(3).Flex(1).MinHeight(edge))
 	}
 
 	head := []gift.View{caps("EINGANG")}
@@ -224,16 +224,16 @@ func (a *App) inboxWidget(st *states, d homeData, width float32) gift.View {
 	head = append(head, fill(), link(pick2("Alle ansehen", "Alle"), func() { a.openLibrary(photo.ScopeInbox, "") }))
 
 	footer := gift.View(ui.HStack(
-		muted("Vom Handy und von der Kamera – gedruckt wird erst, wenn du wählst.", 14).MaxLines(2).Flex(1),
+		muted("Vom Handy und von der Kamera – gedruckt wird erst, wenn du wählst.", sizeSubhead).MaxLines(2).Flex(1),
 		primary("Auswählen und drucken", func() { a.openLibrary(photo.ScopeInbox, "") }),
-	).Gap(u(16)).Align(geom.Center))
+	).Gap(16).Align(geom.Center))
 	if compact {
 		footer = primary("Auswählen und drucken", func() { a.openLibrary(photo.ScopeInbox, "") })
 	}
 
 	return glassCard(
-		ui.HStack(head...).Gap(u(10)).Align(geom.Center),
-		ui.HStack(thumbs...).Gap(u(gap)),
+		ui.HStack(head...).Gap(10).Align(geom.Center),
+		ui.HStack(thumbs...).Gap(gap),
 		fill(),
 		footer,
 	)
@@ -260,11 +260,11 @@ func (a *App) printerWidget(st *states, d homeData) gift.View {
 		caps("DRUCKER"),
 		fill(),
 		ui.VStack(
-			ui.Text(fmt.Sprint(d.settings.PaperLeft)).FontSize(u(pick(64, 38))).Font(boldFont),
-			muted(fmt.Sprintf("von %d Blatt", capacity), pick(15, 13)),
+			ui.Text(fmt.Sprint(d.settings.PaperLeft)).FontSize(pick(sizeDisplay, sizeLargeTitle)).Font(boldFont),
+			muted(fmt.Sprintf("von %d Blatt", capacity), pick(sizeSubhead, sizeFootnote)),
 		).Align(geom.Center),
-		ui.ProgressBar(frac).Tint(green).Frame(geom.Unbounded(), u(pick(8, 6))),
-		ui.Text(detail).FontSize(u(pick(14, 12))).Font(boldFont).Foreground(color).MaxLines(2).Align(ui.AlignCenter),
+		ui.ProgressBar(frac).Tint(green).Frame(geom.Unbounded(), pick(8, 6)),
+		ui.Text(detail).FontSize(pick(sizeSubhead, sizeCaption)).Font(boldFont).Foreground(color).MaxLines(2).Align(ui.AlignCenter),
 		fill(),
 		ui.HStack(fill(), link(pick2("Aufträge ansehen", "Aufträge"), func() { a.open(appJobs) }), fill()),
 	).Flex(1)
@@ -283,8 +283,8 @@ func (a *App) phoneWidget(d homeData) gift.View {
 	// auf einer weißen Karte, damit jede Kamera ihn auf dem Glas findet.
 	var code gift.View = ui.Box().Frame(0, 0)
 	if d.address.URL != "" {
-		code = ui.VStack(xgift.QRCode(d.address.URL, u(edge-pick(24, 14)))).
-			Padding(u(pick(12, 7))).Background(white).CornerRadius(u(pick(20, 14)))
+		code = ui.VStack(xgift.QRCode(d.address.URL, edge-pick(24, 14))).
+			Padding(pick(12, 7)).Background(white).CornerRadius(pick(20, 14))
 	} else {
 		hint = orDash(d.address.Problem) + " Einrichten unter Einstellungen → Handy-Upload."
 	}
@@ -293,8 +293,8 @@ func (a *App) phoneWidget(d homeData) gift.View {
 		caps(pick2("VOM HANDY SENDEN", "VOM HANDY")),
 		ui.HStack(
 			code,
-			muted(hint, pick(15, 13)).MaxLines(6).Flex(1),
-		).Gap(u(gapIf(d.address.URL != "", pick(18, 10)))).Align(geom.Center).Flex(1),
+			muted(hint, pick(sizeSubhead, sizeFootnote)).MaxLines(6).Flex(1),
+		).Gap(gapIf(d.address.URL != "", pick(18, 10))).Align(geom.Center).Flex(1),
 	).Flex(1)
 }
 
@@ -308,16 +308,16 @@ func (a *App) kioskWidget(st *states, d homeData) gift.View {
 
 	hint := "Aktiv bis zum Neustart"
 
-	return glassPane(u(pick(28, 20)), ui.RGBA(40, 28, 6, 120),
-		ui.Text("KIOSK-MODUS").FontSize(u(pick(12, 11))).Font(boldFont).Foreground(ui.RGB(0xFF, 0xCF, 0x73)),
-		title(name, pick(21, 17)).Foreground(white).MaxLines(1),
+	return glassPane(pick(28, 20), ui.RGBA(40, 28, 6, 120),
+		ui.Text("KIOSK-MODUS").FontSize(sizeCaption).Font(boldFont).Foreground(ui.RGB(0xFF, 0xCF, 0x73)),
+		title(name, pick(sizeTitle3, sizeBody)).Foreground(white).MaxLines(1),
 		ui.HStack(
-			ui.Text(hint).FontSize(u(pick(13, 12))).Foreground(ui.RGBA(255, 255, 255, 190)).MaxLines(1).Flex(1),
-			filled("Kiosk starten", amber, ink, func() { a.openSheet(SheetKioskStart) }).MinHeight(u(pick(44, 38))),
-		).Gap(u(12)).Align(geom.Center),
-	).Gap(u(pick(6, 3))).
-		Padding(u(pick(20, 12))).
-		Frame(u(pick(360, 300)), geom.Unbounded())
+			ui.Text(hint).FontSize(pick(sizeFootnote, sizeCaption)).Foreground(ui.RGBA(255, 255, 255, 190)).MaxLines(1).Flex(1),
+			filled("Kiosk starten", amber, ink, func() { a.openSheet(SheetKioskStart) }),
+		).Gap(12).Align(geom.Center),
+	).Gap(pick(6, 3)).
+		Padding(pick(20, 12)).
+		Frame(pick(360, 300), geom.Unbounded())
 }
 
 // thumb ist ein quadratisches Vorschaubild eines Originals.

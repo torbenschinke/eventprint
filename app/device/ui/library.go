@@ -54,7 +54,7 @@ func (a *App) library(ctx *gift.Context, st *states) gift.View {
 	// gezeichnet: Ihr Schatten fällt auf die Galerie und ihre Kopfzeile,
 	// statt von deren Fläche abgeschnitten zu werden.
 	return ui.ZStack(
-		xgift.Fill(ui.VStack(grow(content)).PaddingInsets(geom.Insets{Left: u(librarySidebarWidth())})),
+		xgift.Fill(ui.VStack(grow(content)).PaddingInsets(geom.Insets{Left: librarySidebarWidth()})),
 		gift.Component("sidebar", func(ctx *gift.Context) gift.View { return a.librarySidebar(ctx, st) }),
 	).Align(geom.TopLeading).Flex(1)
 }
@@ -66,7 +66,7 @@ func floatingHeader(content, head gift.View, headH float32) gift.View {
 	return xgift.Fill(ui.ZStack(
 		xgift.Fill(ui.VStack(content)),
 		xgift.Fill(ui.VStack(
-			ui.ZStack(edgeFade(headH, u(pick(28, 18)), ui.ColorSurface), head).Align(geom.Top),
+			ui.ZStack(edgeFade(headH, pick(28, 18), ui.ColorSurface), head).Align(geom.Top),
 			fill(),
 		)),
 	))
@@ -130,14 +130,14 @@ func (a *App) librarySidebar(ctx *gift.Context, st *states) gift.View {
 		style := ui.ButtonStyle{Background: face, Border: noBorder, CornerRadius: r}
 
 		return ui.Button(ui.HStack(
-			ui.Icon(sym).Size(u(pick(22, 18))).Foreground(ic),
-			ui.Text(label).FontSize(u(pick(16, 14))).Font(font).Foreground(fg).MaxLines(1).Flex(1),
-			ui.Text(count).FontSize(u(pick(14, 12))).Foreground(ui.ColorSecondaryLabel),
-		).Gap(u(pick(12, 8))).Align(geom.Center), fn).
+			ui.Icon(sym).Size(pick(22, 18)).Foreground(ic),
+			ui.Text(label).FontSize(pick(sizeBody, sizeSubhead)).Font(font).Foreground(fg).MaxLines(1).Flex(1),
+			ui.Text(count).FontSize(pick(sizeSubhead, sizeCaption)).Foreground(ui.ColorSecondaryLabel),
+		).Gap(pick(12, 8)).Align(geom.Center), fn).
 			Style(style).HoverStyle(style).
 			PressedStyle(ui.ButtonStyle{Background: ui.Fade(blue, 0.2), CornerRadius: r}).
-			PaddingInsets(geom.Insets{Left: u(pick(12, 8)), Right: u(pick(12, 8))}).
-			MinHeight(u(pick(44, 40)))
+			PaddingInsets(geom.Insets{Left: pick(12, 8), Right: pick(12, 8)}).
+			MinHeight(controlHeight)
 	}
 
 	count := func(sc photo.Scope) string {
@@ -162,15 +162,15 @@ func (a *App) librarySidebar(ctx *gift.Context, st *states) gift.View {
 		// eigene Zeile zu kosten.
 		items[0] = ui.HStack(
 			iconButton(outline.Home, "Home", ui.ColorAccent, func() { a.home() }),
-			title("Fotos", 20).Flex(1).PaddingInsets(geom.Insets{Left: u(6)}),
+			title("Fotos", sizeTitle3).Flex(1).PaddingInsets(geom.Insets{Left: 6}),
 			iconButton(outline.List, "Aufträge", ui.ColorAccent, func() { a.open(appJobs) }),
 		).Align(geom.Center)
 	} else {
-		items = append(items, title("Fotos", 30).PaddingInsets(geom.Insets{Left: u(8), Bottom: u(6)}))
+		items = append(items, title("Fotos", sizeTitle1).PaddingInsets(geom.Insets{Left: 8, Bottom: 6}))
 	}
 
 	items = append(items,
-		muted("MEDIATHEK", 13).PaddingInsets(geom.Insets{Left: u(12), Top: u(4)}),
+		muted("MEDIATHEK", sizeFootnote).PaddingInsets(geom.Insets{Left: 12, Top: 4}),
 		row("Eingang", outline.Inbox, count(photo.ScopeInbox), local && scope == photo.ScopeInbox, func() { a.openLibrary(photo.ScopeInbox, "") }),
 		row("Alle Fotos", outline.Grid, count(photo.ScopeAll), local && scope == photo.ScopeAll, func() { a.openLibrary(photo.ScopeAll, "") }),
 		row("Favoriten", outline.Heart, count(photo.ScopeFavorites), local && scope == photo.ScopeFavorites, func() { a.openLibrary(photo.ScopeFavorites, "") }),
@@ -178,7 +178,7 @@ func (a *App) librarySidebar(ctx *gift.Context, st *states) gift.View {
 	)
 
 	if len(d.events) > 0 {
-		items = append(items, muted("FEIERN", 13).PaddingInsets(geom.Insets{Left: u(12), Top: u(pick(14, 8))}))
+		items = append(items, muted("FEIERN", sizeFootnote).PaddingInsets(geom.Insets{Left: 12, Top: pick(14, 8)}))
 		for _, e := range d.events {
 			items = append(items, row(e.Title, outline.WandMagicSparkles, eventLabel(e, d.events),
 				local && scope == photo.ScopeEvent && event == e.ID, func() {
@@ -189,20 +189,20 @@ func (a *App) librarySidebar(ctx *gift.Context, st *states) gift.View {
 	}
 
 	items = append(items,
-		muted("QUELLEN", 13).PaddingInsets(geom.Insets{Left: u(12), Top: u(pick(14, 8))}),
+		muted("QUELLEN", sizeFootnote).PaddingInsets(geom.Insets{Left: 12, Top: pick(14, 8)}),
 		row("NAS", outline.Server, "", source == sourceNAS, func() { a.openLibrary(scope, sourceNAS) }),
 		row("USB-Stick", outline.ArchiveArrowDown, "", source == sourceUSB, func() { a.openLibrary(scope, sourceUSB) }),
 	)
 
 	// Die Seitenleiste schwebt als eigene Fläche mit Abstand zum Rand, wie
 	// in Files unter iPadOS 26.
-	m := u(pick(12, 6))
+	m := pick(12, 6)
 	panel := ui.VStack(
-		ui.VScroll(ui.VStack(items...).Gap(u(pick(4, 2))).Padding(u(pick(12, 8)))).Flex(1),
-	).Background(ui.ColorSurface).CornerRadius(u(pick(26, 18))).Shadow(paneShadow()).Flex(1)
+		ui.VScroll(ui.VStack(items...).Gap(pick(4, 2)).Padding(pick(12, 8))).Flex(1),
+	).Background(ui.ColorSurface).CornerRadius(pick(26, 18)).Shadow(paneShadow()).Flex(1)
 
 	return xgift.Fill(ui.VStack(panel).PaddingInsets(geom.Insets{Left: m, Top: m, Bottom: m})).
-		Width(u(librarySidebarWidth()))
+		Width(librarySidebarWidth())
 }
 
 // eventLabel ist die Datumsangabe einer Feier in der Seitenleiste: der Tag,
@@ -261,10 +261,10 @@ func (a *App) refill(key string, version any) bool {
 func tileStyle() ui.TileStyle {
 	return ui.TileStyle{
 		// Foto, Platzhalter und Auswahlrahmen teilen sich die Rundung.
-		CornerRadius: u(6),
+		CornerRadius: 6,
 		Palette:      []ui.Color{tileA, tileB},
 		Error:        tileError,
-		Selected:     ui.Border{Width: u(5), Color: blue},
+		Selected:     ui.Border{Width: 5, Color: blue},
 	}
 }
 
@@ -304,7 +304,7 @@ func rowHeight() float32 {
 // zeigte nicht, was tatsächlich auf dem Foto ist – und genau das will man vor
 // dem Druck sehen.
 func brickRows(rowHeight float32) ui.GalleryLayout {
-	return ui.Justified().RowHeight(rowHeight).Gap(u(6))
+	return ui.Justified().RowHeight(rowHeight).Gap(6)
 }
 
 // locationKey fasst den Inhalt einer Liste für den Vergleich in refill.
@@ -379,25 +379,25 @@ func (a *App) photoBrowser(ctx *gift.Context, st *states) gift.View {
 
 	// Die Kopfzeile schwebt über dem Raster, das unter ihr durchläuft und
 	// dort weich ausgeblendet wird – der Scroll-Rand von iPadOS 26.
-	headH := u(pick(88, 62))
+	headH := pick(88, 62)
 	header := ui.HStack(
 		ui.VStack(
-			title(name, pick(30, 22)),
-			muted(fmt.Sprintf("%s · %d Fotos", hint, len(list.items)), 15),
-		).Gap(u(2)).Flex(1),
+			title(name, pick(sizeTitle1, sizeTitle2)),
+			muted(fmt.Sprintf("%s · %d Fotos", hint, len(list.items)), sizeSubhead),
+		).Gap(2).Flex(1),
 		a.selectAllButton(list.items),
-	).Gap(u(12)).Align(geom.Center).PaddingInsets(geom.Insets{Top: u(pick(14, 8)), Left: u(pick(32, 16)), Right: u(pick(32, 16)), Bottom: u(8)}).
+	).Gap(12).Align(geom.Center).PaddingInsets(geom.Insets{Top: pick(14, 8), Left: pick(32, 16), Right: pick(32, 16), Bottom: 8}).
 		MinHeight(headH)
 
 	var grid gift.View
 	if res.Loaded() && len(list.items) == 0 {
-		grid = ui.VStack(muted(emptyHint(scope), 17).MaxLines(3)).Align(geom.Center).Flex(1).Padding(u(40))
+		grid = ui.VStack(muted(emptyHint(scope), sizeBody).MaxLines(3)).Align(geom.Center).Flex(1).Padding(40)
 	} else {
 		grid = ui.ImageGallery(g).
-			Layout(brickRows(u(rowHeight()))).
+			Layout(brickRows(rowHeight())).
 			Tile(tileStyle()).
-			Overscan(u(400)).
-			PaddingInsets(geom.Insets{Top: headH, Left: u(pick(32, 16)), Right: u(pick(32, 16)), Bottom: u(pick(120, 84))}).
+			Overscan(400).
+			PaddingInsets(geom.Insets{Top: headH, Left: pick(32, 16), Right: pick(32, 16), Bottom: pick(120, 84)}).
 			OnSelect(func(id asset.ID) {
 				a.selected = toPhotoIDs(xgift.TouchSelect(g, toAssetIDs(a.selected), id))
 				st.selection.Set(st.selection.Get() + 1)
@@ -471,7 +471,7 @@ func (a *App) selectionBar(st *states) gift.View {
 	}
 
 	return floating(ui.HStack(
-		title(label, pick(17, 15)).MaxLines(1).Flex(1),
+		title(label, pick(sizeBody, sizeSubhead)).MaxLines(1).Flex(1),
 		iconButton(outline.Heart, "Favorit", ui.ColorAccent, func() {
 			if !a.fail(a.dev.Photos.SetFavorite(a.dev.Subject(), true, a.selected...)) {
 				a.show("Als Favorit markiert.")
@@ -481,12 +481,12 @@ func (a *App) selectionBar(st *states) gift.View {
 		iconButton(outline.ArchiveArrowDown, "Auf USB-Stick kopieren", ui.ColorAccent, func() { a.openSheet(SheetExport) }),
 		iconButton(outline.TrashBin, "Löschen", red, func() { a.openSheet(SheetConfirmDelete) }),
 		primary(pick2("Weiter zum Drucken", "Drucken"), func() { a.startStudio(slices.Clone(a.selected)) }),
-	).Gap(u(pick(12, 8))).Align(geom.Center).
-		PaddingInsets(geom.Insets{Left: u(pick(22, 14)), Right: u(pick(12, 8)), Top: u(pick(10, 6)), Bottom: u(pick(10, 6))}).
-		Background(ui.ColorSurface).CornerRadius(u(22)).
-		Shadow(ui.Shadow{Blur: u(30), OffsetY: u(10), Color: ui.RGBA(0, 0, 0, 60)}).
+	).Gap(pick(12, 8)).Align(geom.Center).
+		PaddingInsets(geom.Insets{Left: pick(22, 14), Right: pick(12, 8), Top: pick(10, 6), Bottom: pick(10, 6)}).
+		Background(ui.ColorSurface).CornerRadius(22).
+		Shadow(ui.Shadow{Blur: 30, OffsetY: 10, Color: ui.RGBA(0, 0, 0, 60)}).
 		Border(ui.Border{Width: 1, Color: ui.ColorSeparator}).
-		MaxWidth(u(760)))
+		MaxWidth(760))
 }
 
 // startStudio öffnet das Druck-Studio mit den Fotos.

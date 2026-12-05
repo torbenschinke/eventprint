@@ -69,9 +69,8 @@ if [[ ! -e /etc/default/eventprint ]]; then
 #EVENTPRINT_NAS_USER=…
 #EVENTPRINT_NAS_PASSWORD=…
 #
-# Anzeige, siehe README, Abschnitt Bildschirme; gedreht wird unter
-# Einstellungen → Anzeige:
-#EVENTPRINT_UI_DENSITY=2
+# Anzeige, siehe README, Abschnitt Bildschirme: Drehung und Skalierung stellt
+# man unter Einstellungen → Anzeige ein.
 EOF
 fi
 

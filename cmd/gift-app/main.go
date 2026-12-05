@@ -63,6 +63,15 @@ func run() error {
 	defer stop()
 
 	opts := cfgdevice.OptionsFromEnv()
+
+	// Auf Werkseinstellungen zurückgesetzt: Was die Box vor dem Neustart
+	// noch geschrieben hat, geht, bevor hier etwas eine Datei öffnet.
+	if did, err := kiosk.ResetIfRequested(opts.DataDir); err != nil {
+		return fmt.Errorf("Werkseinstellungen: %w", err)
+	} else if did {
+		slog.Info("auf Werkseinstellungen zurückgesetzt", "dir", opts.DataDir)
+	}
+
 	dev, err := cfgdevice.Start(ctx, opts)
 	if err != nil {
 		return err
@@ -90,16 +99,6 @@ func run() error {
 	}
 
 	face := uidevice.New(dev)
-
-	// Die Oberfläche bemisst sich selbst nach dem Bildschirm, siehe
-	// app/device/ui/display.go. Die Panelgröße in Millimetern kennt nur X11.
-	if mm, ok := physicalSize(); ok {
-		face.SetPhysicalSize(mm)
-	}
-
-	if v, err := strconv.ParseFloat(os.Getenv("EVENTPRINT_UI_SCALE"), 32); err == nil && v > 0 {
-		face.SetScale(float32(v))
-	}
 
 	var (
 		app  *gift.App
@@ -132,8 +131,11 @@ func run() error {
 		Version:  version(),
 		Language: language.German,
 		DataDir:  opts.DataDir,
-		Width:    width,
-		Height:   height,
+		// Allgemein → Softwareupdate: Pakete und Distributions-Upgrade von
+		// Raspberry Pi OS, jeweils nach einer Warnung.
+		Updates: kiosk.Updates{System: true, Distribution: true},
+		Width:   width,
+		Height:  height,
 		Start: func(a *gift.App) {
 			app = a
 			xgift.Install(app)
@@ -169,7 +171,7 @@ func run() error {
 					return backend.Terminate
 				}
 
-				face.Fit(app.Viewport(), app.Density())
+				face.Fit(app.Viewport())
 
 				return nil
 			}

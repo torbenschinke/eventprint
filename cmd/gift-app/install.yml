@@ -23,7 +23,6 @@ packages:
   - libheif1                  # HEIC von iPhones, zur Laufzeit geladen
   - libturbojpeg0             # schnelles JPEG, zur Laufzeit geladen
   - jq                        # eventprint-displays liest wlr-randr --json
-  - x11-xserver-utils         # xrdb für EVENTPRINT_UI_DENSITY
 
 build:
   env:

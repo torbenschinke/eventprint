@@ -218,8 +218,6 @@ Einstellungen nichts steht.
 | `EVENTPRINT_NAS_USER`, `EVENTPRINT_NAS_PASSWORD` | NAS: Anmeldung |
 | `EVENTPRINT_NAS_SHARE` | NAS: Freigabe, z. B. `photo` |
 | `EVENTPRINT_CAMERA_DIR` | Tethering-Ordner; `off` schaltet die Kamera ab |
-| `EVENTPRINT_UI_SCALE` | feste Vergrößerung der Oberfläche statt der automatischen, siehe *Bildschirme* |
-| `EVENTPRINT_UI_DENSITY` | Pixeldichte 1 oder 2 erzwingen (sonst nach Panelgröße) |
 | `EVENTPRINT_PRIMARY_OUTPUT` | Ausgang des Touchscreens, falls die Wahl daneben liegt, z. B. `HDMI-1` |
 | `EVENTPRINT_DATA_DIR`, `EVENTPRINT_RUNTIME_DIR` | setzt `install.yml` auf `/var/lib/eventprint` und `/run/eventprint` |
 
@@ -300,23 +298,22 @@ dem App-Symbol **NAS**.
 
 ### Bildschirme
 
-Die Oberfläche bemisst sich selbst nach dem angeschlossenen Panel. Getestet
-ist sie mit 800 × 480, 1024 × 600, 1280 × 720 und Full-HD.
+Wie groß die Oberfläche ist, wählt der Kiosk von gift nach der Pixeldichte
+des Panels: ein Punkt je 1/132 Zoll wie beim iPad, auf Viertel gerundet, so
+dass ein Knopf von 44 Punkten etwa 8 mm hoch ist. Das 10-Zoll-Panel mit
+1920 × 1200 Pixeln bekommt so 175 %, eine Fläche von 1097 × 686 Punkten.
+Unter **Einstellungen → Anzeige → Skalierung** lässt sich das je zwei
+Stufen größer oder kleiner stellen. Getestet ist die Oberfläche mit
+800 × 480, 1024 × 600, 1280 × 720, 1920 × 1200 und Full-HD.
 
-* **Größe:** Aus Auflösung und der Größe in Millimetern, die das Panel über
-  xrandr meldet, rechnet sie die Pixeldichte aus und vergrößert so, dass ein
-  Knopf etwa 8 mm hoch ist. Meldet ein Panel keine oder eine unglaubwürdige
-  Größe, wie viele billige HDMI-Panels, gilt die Auflösung allein.
-  Das Protokoll nennt beim Start, was erkannt wurde (`display fit=…`).
-* **Anordnung:** Unter etwa 1100 × 640 Punkten wird kompakt angeordnet:
+* **Schrift und Knöpfe:** Die Box nimmt die Stufen von gift und seinem
+  Kiosk: 12, 13, 15, 17, 20, 22, 28 und 34 Punkte, 64 für die großen Zahlen;
+  Knöpfe sind 44 Punkte hoch, die Hauptaktion eines Bildschirms 52.
+* **Anordnung:** Unter 1000 × 600 Punkten wird kompakt angeordnet:
   schmalere Spalten, knappere Texte, und die Einstellungen sind Liste und
   Detail wie am iPhone. Dialoge scrollen, wenn sie nicht passen; ihre Knöpfe
-  bleiben stehen.
-* **Dichte:** Die Oberfläche arbeitet mit einfacher Dichte; auf dem Touch
-  Display 2 mit 1280 × 720 passt das. Wer die Bausteine von gift mit festen
-  Maßen, allen voran die Bildschirmtastatur, verdoppeln will, setzt in
-  `/etc/default/eventprint` `EVENTPRINT_UI_DENSITY=2`; die Anzeigesitzung
-  setzt dann `Xft.dpi` auf 192.
+  bleiben stehen. Das Protokoll nennt beim Start, was gilt (`display
+  viewport=… compact=…`).
 * **Drehung:** Die Box steht quer: Ein hochkant gebautes Panel wie das Touch
   Display 2 startet nach der Installation um 270° gedreht (`orientation:
   landscape` in `install.yml`). Steht das Bild auf dem Kopf, weil das Panel

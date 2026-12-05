@@ -1,6 +1,7 @@
 package uidevice
 
 import (
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -48,6 +49,7 @@ const (
 	SheetKioskPrint
 	SheetExport
 	SheetConfirmDelete
+	SheetDeleteAll
 )
 
 // App ist die Oberfläche: Home-Bildschirm, Apps, Einstellungsseiten und
@@ -81,9 +83,6 @@ type App struct {
 
 	tickOnce, resumeOnce sync.Once
 	st                   *states
-
-	// screen ist die Bemessung, nach der zuletzt aufgebaut wurde.
-	screen display
 
 	// dark ist das Erscheinungsbild, in dem zuletzt aufgebaut wurde.
 	dark bool
@@ -224,50 +223,18 @@ func (a *App) overlay(ctx *gift.Context, k *kiosk.Kiosk) gift.View {
 		Scrim(ui.RGBA(0, 0, 0, 110))
 }
 
-// SetScale gibt die Vergrößerung fest vor, statt sie aus dem Bildschirm zu
-// bemessen. Für Bildschirme, die ihre Größe falsch melden.
-func (a *App) SetScale(s float32) {
-	if s > 0 {
-		a.screen.fixed = s
-		a.apply(a.screen)
-	}
-}
-
-// SetPhysicalSize nennt die Größe des Panels in Millimetern, wie sie xrandr
-// meldet. Ohne sie wird nach der Auflösung bemessen.
-func (a *App) SetPhysicalSize(mm geom.Size) {
-	d := a.screen
-	d.physical = mm
-	a.apply(d)
-}
-
-// Fit bemisst die Oberfläche für die Fläche des Fensters. Die Anwendung ruft
-// es in jedem Takt; nur eine tatsächliche Änderung baut neu auf, und die
-// passiert an der Box genau einmal, wenn das Vollbild steht.
-//
-// density ist die Dichte, mit der gift gerade zeichnet.
-func (a *App) Fit(viewport geom.Size, density float32) {
-	d := a.screen
-	d.viewport, d.density = viewport, density
-	a.apply(d)
-}
-
-func (a *App) apply(d display) {
-	s, c := d.scale(), d.compact()
-	g := design
-	if d.viewport.W > 0 && d.viewport.H > 0 {
-		g = geom.Sz(d.viewport.W/s, d.viewport.H/s)
-	}
-
-	changed := s != scale || c != compact || g != design
-	a.screen = d
-	scale, compact, design = s, c, g
-
-	if !changed {
+// Fit bemisst die Oberfläche für die Fläche des Fensters in logischen
+// Punkten. Die Anwendung ruft es in jedem Takt; nur eine tatsächliche
+// Änderung baut neu auf: wenn das Vollbild steht und wenn die Skalierung in
+// den Einstellungen des Kiosks geändert wird.
+func (a *App) Fit(v geom.Size) {
+	c := isCompact(v)
+	if c == compact && v == viewport {
 		return
 	}
 
-	slog.Info("display", "fit", d.String())
+	compact, viewport = c, v
+	slog.Info("display", "viewport", fmt.Sprintf("%vx%v", v.W, v.H), "compact", c)
 	a.rebuild()
 }
 
@@ -370,15 +337,15 @@ func (a *App) toast(ctx *gift.Context, st *states) gift.View {
 
 	return floating(ui.Button(
 		ui.HStack(
-			ui.Text(msg).FontSize(u(15)).Foreground(white).MaxLines(3).Flex(1),
-			ui.Text("OK").FontSize(u(15)).Font(boldFont).Foreground(amber),
-		).Gap(u(16)).Align(geom.Center),
+			ui.Text(msg).FontSize(sizeSubhead).Foreground(white).MaxLines(3).Flex(1),
+			ui.Text("OK").FontSize(sizeSubhead).Font(boldFont).Foreground(amber),
+		).Gap(16).Align(geom.Center),
 		func() { st.message.Set("") },
 	).
-		Style(ui.ButtonStyle{Background: ui.RGBA(0x1C, 0x1C, 0x1E, 0xF0), CornerRadius: u(16)}).
-		HoverStyle(ui.ButtonStyle{Background: ui.RGBA(0x1C, 0x1C, 0x1E, 0xF0), CornerRadius: u(16)}).
-		PaddingInsets(geom.Insets{Top: u(14), Bottom: u(14), Left: u(20), Right: u(20)}).
-		MaxWidth(u(720)))
+		Style(ui.ButtonStyle{Background: ui.RGBA(0x1C, 0x1C, 0x1E, 0xF0), CornerRadius: 16}).
+		HoverStyle(ui.ButtonStyle{Background: ui.RGBA(0x1C, 0x1C, 0x1E, 0xF0), CornerRadius: 16}).
+		PaddingInsets(geom.Insets{Top: 14, Bottom: 14, Left: 20, Right: 20}).
+		MaxWidth(720))
 }
 
 // parseHex liest eine Farbe #RRGGBB, im Zweifel die Vorgabe.

@@ -16,6 +16,7 @@ const (
 	idResume      permission.ID = "de.torbenschinke.eventprint.printing.resume"
 	idPrintSimple permission.ID = "de.torbenschinke.eventprint.printing.print_simple"
 	idCancel      permission.ID = "de.torbenschinke.eventprint.printing.cancel"
+	idForget      permission.ID = "de.torbenschinke.eventprint.printing.forget_finished"
 )
 
 var (
@@ -81,12 +82,19 @@ var (
 			"Träger dieser Berechtigung brechen Aufträge ab, die noch nicht gedruckt sind.",
 			"Holders of this authorisation cancel jobs that have not been printed yet."),
 	)
+
+	PermForgetFinished = permission.Declare[ForgetFinished](idForget,
+		permtext.Name(idForget, "Abgeschlossene Aufträge entfernen", "Remove finished jobs"),
+		permtext.Description(idForget,
+			"Träger dieser Berechtigung entfernen alle gedruckten und fehlgeschlagenen Aufträge.",
+			"Holders of this authorisation remove every printed and failed job."),
+	)
 )
 
 // Permissions liefert alle Berechtigungen dieses Kontexts.
 func Permissions() []permission.ID {
 	return []permission.ID{
 		PermPrint, PermPrintSimple, PermFindAllJobs, PermFindJobByID, PermRetry,
-		PermPreview, PermDiagnose, PermResume, PermCancel,
+		PermPreview, PermDiagnose, PermResume, PermCancel, PermForgetFinished,
 	}
 }

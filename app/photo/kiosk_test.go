@@ -178,3 +178,35 @@ func TestPurgeEventRemovesOnlyThatEvent(t *testing.T) {
 
 	spec.Verified(t, archiv.RArchivLoeschen)
 }
+
+// Die Box wird verliehen: alle Fotos weg, private wie die jeder Feier, samt
+// Dateien.
+func TestPurgeAllRemovesEveryPhoto(t *testing.T) {
+	lib := newLibrary(t)
+
+	photos := []photo.Photo{
+		lib.importOne(t, photo.ImportCmd{Source: photo.SourceCamera}),
+		lib.importOne(t, photo.ImportCmd{Source: photo.SourceRelay, Event: "hochzeit"}),
+		lib.importOne(t, photo.ImportCmd{Source: photo.SourceCamera, Event: "geburtstag"}),
+	}
+
+	if _, err := lib.uc.PurgeAll(guest()); err == nil {
+		t.Fatal("PurgeAll ohne Berechtigung gelang")
+	}
+
+	if n, err := lib.uc.PurgeAll(su); n != 3 || err != nil {
+		t.Fatalf("PurgeAll = %d, %v", n, err)
+	}
+
+	for _, p := range photos {
+		if lib.exists(p) {
+			t.Fatalf("Original %s liegt noch in der Ablage", p.File)
+		}
+	}
+
+	if all, err := lib.uc.FindAll(su, photo.Query{}); err != nil || len(all) != 0 {
+		t.Fatalf("Mediathek danach = %v (%v)", ids(all), err)
+	}
+
+	spec.Verified(t, archiv.RArchivLeeren)
+}

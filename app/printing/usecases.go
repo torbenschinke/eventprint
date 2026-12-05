@@ -12,15 +12,16 @@ import (
 
 // UseCases bündelt alle Anwendungsfälle rund um das Drucken.
 type UseCases struct {
-	Print       Print
-	PrintSimple PrintSimple
-	Preview     Preview
-	FindAllJobs FindAllJobs
-	FindJobByID FindJobByID
-	Retry       Retry
-	Cancel      Cancel
-	Diagnose    Diagnose
-	Resume      Resume
+	Print          Print
+	PrintSimple    PrintSimple
+	Preview        Preview
+	FindAllJobs    FindAllJobs
+	ForgetFinished ForgetFinished
+	FindJobByID    FindJobByID
+	Retry          Retry
+	Cancel         Cancel
+	Diagnose       Diagnose
+	Resume         Resume
 
 	// Printer ist der konfigurierte Ausgabekanal, damit die Oberfläche das
 	// Ziel anzeigen kann.
@@ -100,15 +101,16 @@ func NewUseCases(ctx context.Context, opts Options) UseCases {
 	go newResumeGuard(printer).run(ctx)
 
 	return UseCases{
-		Print:       NewPrint(ctx, &mutex, repo, printer, queue),
-		PrintSimple: NewPrintSimple(ctx, &mutex, repo, printer, queue, opts.MaxKioskCopies, visible),
-		Preview:     NewPreview(previewLoader(opts.Locate, opts.DecodeJPEGScaled, previews), previewRenderOptions(renderOptions, previews), visible),
-		FindAllJobs: NewFindAllJobs(repo),
-		FindJobByID: findJobByID,
-		Retry:       NewRetry(ctx, &mutex, repo, printer, findJobByID, queue),
-		Cancel:      NewCancel(ctx, &mutex, repo, printer),
-		Diagnose:    NewDiagnose(ctx, printer),
-		Resume:      NewResume(ctx, printer),
-		Printer:     printer,
+		Print:          NewPrint(ctx, &mutex, repo, printer, queue),
+		PrintSimple:    NewPrintSimple(ctx, &mutex, repo, printer, queue, opts.MaxKioskCopies, visible),
+		Preview:        NewPreview(previewLoader(opts.Locate, opts.DecodeJPEGScaled, previews), previewRenderOptions(renderOptions, previews), visible),
+		FindAllJobs:    NewFindAllJobs(repo),
+		ForgetFinished: NewForgetFinished(&mutex, repo),
+		FindJobByID:    findJobByID,
+		Retry:          NewRetry(ctx, &mutex, repo, printer, findJobByID, queue),
+		Cancel:         NewCancel(ctx, &mutex, repo, printer),
+		Diagnose:       NewDiagnose(ctx, printer),
+		Resume:         NewResume(ctx, printer),
+		Printer:        printer,
 	}
 }

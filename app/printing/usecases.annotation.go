@@ -3,6 +3,7 @@ package printing
 import (
 	"github.com/worldiety/speclink/spec"
 
+	"github.com/torbenschinke/eventprint/requirements/fun/archiv"
 	"github.com/torbenschinke/eventprint/requirements/fun/druck"
 	"github.com/torbenschinke/eventprint/requirements/fun/modus"
 )
@@ -12,6 +13,11 @@ var _ = spec.For[Print](
 	spec.Help(`Stellt ein Foto mit dem gewählten Layout in die Warteschlange.
 Der Aufruf kehrt sofort zurück; gedruckt wird im Hintergrund. Gibt die Fotobox
 den Auftrag später auf, nimmt sie ihn auch beim Druckdienst zurück.`),
+)
+
+var _ = spec.For[ForgetFinished](
+	spec.Satisfies(archiv.RArchivLeeren),
+	spec.Help(`Entfernt alle gedruckten und fehlgeschlagenen Aufträge, solange keiner mehr wartet.`),
 )
 
 var _ = spec.For[FindAllJobs](

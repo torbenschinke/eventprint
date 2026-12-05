@@ -21,6 +21,7 @@ const (
 	idLocate         permission.ID = "de.torbenschinke.eventprint.photo.locate"
 	idInspectStorage permission.ID = "de.torbenschinke.eventprint.photo.inspect_storage"
 	idPurgeEvent     permission.ID = "de.torbenschinke.eventprint.photo.purge_event"
+	idPurgeAll       permission.ID = "de.torbenschinke.eventprint.photo.purge_all"
 )
 
 var (
@@ -107,12 +108,19 @@ var (
 			"Träger dieser Berechtigung können alle Fotos einer Feier endgültig entfernen.",
 			"Holders of this authorisation can permanently remove all photos of an event."),
 	)
+
+	PermPurgeAll = permission.Declare[PurgeAll](idPurgeAll,
+		permtext.Name(idPurgeAll, "Alle Fotos löschen", "Delete all photos"),
+		permtext.Description(idPurgeAll,
+			"Träger dieser Berechtigung können alle Fotos der Box endgültig entfernen, private wie die aller Feiern.",
+			"Holders of this authorisation can permanently remove every photo on the box, private ones and those of every event."),
+	)
 )
 
 // Permissions liefert alle Berechtigungen dieses Kontexts.
 func Permissions() []permission.ID {
 	return []permission.ID{
 		PermImport, PermFindAll, PermFindEvent, PermFindByID, PermDelete, PermSetFavorite,
-		PermMarkSeen, PermMarkPrinted, PermOpenOriginal, PermLocate, PermInspectStorage, PermPurgeEvent,
+		PermMarkSeen, PermMarkPrinted, PermOpenOriginal, PermLocate, PermInspectStorage, PermPurgeEvent, PermPurgeAll,
 	}
 }

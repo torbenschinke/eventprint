@@ -95,11 +95,11 @@ func (a *App) jobsScreen(ctx *gift.Context, st *states) gift.View {
 	return ui.VScroll(ui.VStack(ui.VStack(
 		ui.HStack(
 			iconButton(outline.Home, "Home", ui.ColorAccent, func() { a.home() }),
-			title("Aufträge", pick(30, 24)).Flex(1),
-		).Gap(u(12)).Align(geom.Center),
+			title("Aufträge", pick(sizeTitle1, sizeTitle2)).Flex(1),
+		).Gap(12).Align(geom.Center),
 		a.printerCard(d, refresh),
 		section("DRUCKAUFTRÄGE", rows...),
-	).Gap(u(20)).Padding(u(pick(32, 16))).MinWidth(u(vw()))).Align(geom.Top)).Flex(1)
+	).Gap(20).Padding(pick(32, 16)).MinWidth(vw())).Align(geom.Top)).Flex(1)
 }
 
 // printerCard zeigt den Zustand des Druckers und die Handgriffe dazu.
@@ -133,14 +133,14 @@ func (a *App) printerCard(d jobsData, refresh func()) gift.View {
 
 	return card(
 		ui.HStack(
-			xgift.IconTile(outline.Printer, grey, u(40)),
-			ui.VStack(title("Citizen CZ-01", 19), muted(orDash(detail), 14).MaxLines(3)).Gap(u(2)).Flex(1),
-			ui.Text(state).FontSize(u(15)).Font(boldFont).Foreground(color),
-		).Gap(u(14)).Align(geom.Center),
+			xgift.IconTile(outline.Printer, grey, 40),
+			ui.VStack(title("Citizen CZ-01", sizeTitle3), muted(orDash(detail), sizeSubhead).MaxLines(3)).Gap(2).Flex(1),
+			ui.Text(state).FontSize(sizeSubhead).Font(boldFont).Foreground(color),
+		).Gap(14).Align(geom.Center),
 		ui.HStack(
-			body(fmt.Sprintf("%d von %d Blatt übrig", d.settings.PaperLeft, max(d.settings.PaperCapacity, 1)), 15).Flex(1),
-			ui.HStack(actions...).Gap(u(10)),
-		).Gap(u(12)).Align(geom.Center),
+			body(fmt.Sprintf("%d von %d Blatt übrig", d.settings.PaperLeft, max(d.settings.PaperCapacity, 1)), sizeSubhead).Flex(1),
+			ui.HStack(actions...).Gap(10),
+		).Gap(12).Align(geom.Center),
 	)
 }
 
@@ -180,10 +180,10 @@ func stateColor(s printing.State) ui.Color {
 
 // jobRow ist eine Zeile der Auftragsliste.
 func (a *App) jobRow(job printing.Job, thumbs map[photo.ID]string, refresh func()) gift.View {
-	var img gift.View = ui.Box().Frame(u(44), u(44)).Background(ui.ColorBackground).CornerRadius(u(6))
+	var img gift.View = ui.Box().Frame(44, 44).Background(ui.ColorBackground).CornerRadius(6)
 	if len(job.Photos) > 0 {
 		if p, ok := thumbs[job.Photos[0]]; ok {
-			img = thumb(p, u(44))
+			img = thumb(p, 44)
 		}
 	}
 
@@ -210,10 +210,10 @@ func (a *App) jobRow(job printing.Job, thumbs map[photo.ID]string, refresh func(
 
 	return ui.HStack(
 		img,
-		ui.VStack(body(describeJob(job), 16).MaxLines(1), muted(sub, 13).MaxLines(2)).Gap(u(2)).Flex(1),
-		ui.Text(job.State.String()).FontSize(u(15)).Font(boldFont).Foreground(stateColor(job.State)),
+		ui.VStack(body(describeJob(job), sizeBody).MaxLines(1), muted(sub, sizeFootnote).MaxLines(2)).Gap(2).Flex(1),
+		ui.Text(job.State.String()).FontSize(sizeSubhead).Font(boldFont).Foreground(stateColor(job.State)),
 		action,
-	).Gap(u(12)).Align(geom.Center).PaddingInsets(geom.Insets{Left: u(14), Right: u(14), Top: u(6), Bottom: u(6)}).MinHeight(u(58))
+	).Gap(12).Align(geom.Center).PaddingInsets(geom.Insets{Left: 14, Right: 14, Top: 6, Bottom: 6}).MinHeight(58)
 }
 
 // printingSheet zeigt den Fortschritt eines Druckvorgangs.
@@ -255,14 +255,14 @@ func (a *App) printingSheet(ctx *gift.Context, st *states) gift.View {
 		head, sub = "Nicht alles gedruckt", fmt.Sprintf("%d von %d Blatt fehlen", failed, total)
 	}
 
-	var preview gift.View = ui.Box().Frame(u(128), u(192)).Background(ui.ColorBackground)
+	var preview gift.View = ui.Box().Frame(128, 192).Background(ui.ColorBackground)
 	if current.ID == "" && len(d.jobs) > 0 {
 		current = d.jobs[len(d.jobs)-1]
 	}
 
 	if current.ID != "" && len(current.Photos) > 0 {
 		if p, ok := d.thumbs[current.Photos[0]]; ok {
-			preview = thumb(p, u(128))
+			preview = thumb(p, 128)
 		}
 	}
 
@@ -314,26 +314,26 @@ func (a *App) printingSheet(ctx *gift.Context, st *states) gift.View {
 		ui.HStack(
 			preview,
 			ui.VStack(
-				title(head, 26),
-				body(sub, 16),
-				ui.ProgressBar(float64(done)/float64(total)).Tint(green).Frame(geom.Unbounded(), u(8)),
-				muted("Der CZ-01 zieht jedes Blatt viermal durch: Gelb, Magenta, Cyan und die Schutzschicht. Bitte nicht daran ziehen.", 14).MaxLines(3),
-			).Gap(u(10)).Flex(1),
-		).Gap(u(24)),
+				title(head, sizeTitle1),
+				body(sub, sizeBody),
+				ui.ProgressBar(float64(done)/float64(total)).Tint(green).Frame(geom.Unbounded(), 8),
+				muted("Der CZ-01 zieht jedes Blatt viermal durch: Gelb, Magenta, Cyan und die Schutzschicht. Bitte nicht daran ziehen.", sizeSubhead).MaxLines(3),
+			).Gap(10).Flex(1),
+		).Gap(24),
 	}
 
 	if problem != "" {
 		children = append(children, ui.HStack(
-			ui.Icon(outline.ExclamationCircle).Size(u(24)).Foreground(orange),
-			body(problem+" – neues Papier und Farbband einlegen, dann weiter drucken. Kein Blatt wird doppelt gedruckt.", 15).MaxLines(4).Flex(1),
-		).Gap(u(12)).Padding(u(14)).Background(notice).CornerRadius(u(14)))
+			ui.Icon(outline.ExclamationCircle).Size(24).Foreground(orange),
+			body(problem+" – neues Papier und Farbband einlegen, dann weiter drucken. Kein Blatt wird doppelt gedruckt.", sizeSubhead).MaxLines(4).Flex(1),
+		).Gap(12).Padding(14).Background(notice).CornerRadius(14))
 	}
 
 	children = append(children,
-		ui.VScroll(ui.VStack(rows...)).MaxHeight(u(220)).Background(ui.ColorBackground).CornerRadius(u(14)),
-		ui.HStack(actions...).Gap(u(12)),
+		ui.VScroll(ui.VStack(rows...)).MaxHeight(220).Background(ui.ColorBackground).CornerRadius(14),
+		ui.HStack(actions...).Gap(12),
 	)
 
-	return ui.VStack(children...).Gap(u(18)).Padding(u(28)).Frame(u(640), geom.Unbounded()).
-		Background(ui.ColorSurface).CornerRadius(u(28))
+	return ui.VStack(children...).Gap(18).Padding(28).Frame(640, geom.Unbounded()).
+		Background(ui.ColorSurface).CornerRadius(28)
 }

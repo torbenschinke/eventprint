@@ -23,3 +23,11 @@ Auskunft ist der Zeitpunkt zum Aufräumen nicht bestimmbar.
 
 Die Fotos einer Feier MÜSSEN sich gesammelt löschen lassen, um Platz für die
 nächste zu schaffen. Private Fotos DÜRFEN davon nicht betroffen sein.
+
+## Box weitergeben
+
+Wird die Box verliehen, MÜSSEN sich alle Bilder auf einmal löschen lassen:
+die Fotos mit ihren Originalen, die Vorschaubilder und die abgeschlossenen
+Druckaufträge, die auf sie zeigen. Die Einstellungen – WLAN, Upload-Dienst,
+Drucker, Kiosk – bleiben, damit die Box beim Nächsten sofort läuft. Solange
+noch gedruckt wird, DARF nichts gelöscht werden.
