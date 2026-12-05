@@ -220,9 +220,8 @@ Einstellungen nichts steht.
 | `EVENTPRINT_CAMERA_DIR` | Tethering-Ordner; `off` schaltet die Kamera ab |
 | `EVENTPRINT_UI_SCALE` | feste Vergrößerung der Oberfläche statt der automatischen, siehe *Bildschirme* |
 | `EVENTPRINT_UI_DENSITY` | Pixeldichte 1 oder 2 erzwingen (sonst nach Panelgröße) |
-| `EVENTPRINT_ROTATE` | Drehung des Touchscreens: `auto` (Vorgabe), `normal`, `left`, `right`, `inverted` |
 | `EVENTPRINT_PRIMARY_OUTPUT` | Ausgang des Touchscreens, falls die Wahl daneben liegt, z. B. `HDMI-1` |
-| `EVENTPRINT_DATA_DIR`, `EVENTPRINT_RUNTIME_DIR` | nur zum Entwickeln; unter systemd gelten `/var/lib/eventprint` und `/run/eventprint` |
+| `EVENTPRINT_DATA_DIR`, `EVENTPRINT_RUNTIME_DIR` | setzt `install.yml` auf `/var/lib/eventprint` und `/run/eventprint` |
 
 ### Drucker
 
@@ -318,11 +317,11 @@ ist sie mit 800 × 480, 1024 × 600, 1280 × 720 und Full-HD.
   Maßen, allen voran die Bildschirmtastatur, verdoppeln will, setzt in
   `/etc/default/eventprint` `EVENTPRINT_UI_DENSITY=2`; die Anzeigesitzung
   setzt dann `Xft.dpi` auf 192.
-* **Drehung:** Ein hochkant gebautes Panel wie das Touch Display 2 dreht die
-  Anzeigesitzung ins Querformat, der Touch zieht mit. Steht das Bild auf dem
-  Kopf, weil das Panel andersherum eingebaut ist, setzt man in
-  `/etc/default/eventprint` `EVENTPRINT_ROTATE=left` (sonst `right`,
-  `normal`, `inverted`) und startet neu.
+* **Drehung:** Die Box steht quer: Ein hochkant gebautes Panel wie das Touch
+  Display 2 startet nach der Installation um 270° gedreht (`orientation:
+  landscape` in `install.yml`). Steht das Bild auf dem Kopf, weil das Panel
+  andersherum eingebaut ist, dreht man es unter **Einstellungen → Anzeige**;
+  der Kiosk merkt sich das, und der Touch dreht mit.
 
 Zum Ausprobieren am Schreibtisch:
 
@@ -609,8 +608,8 @@ sudo cupsenable CZ01               # angehaltenen Drucker freigeben
 Der Kiosk von gift nimmt den Platz des Desktops ein: `eventprint-kiosk.service`
 startet labwc als root auf dem ersten Terminal, ohne Anmeldung, ohne Leiste und
 ohne Menü, mit eventprint als einzigem Programm. Daneben läuft
-`eventprint-displays` (`deploy/displays.sh`), das das Panel ins Querformat dreht
-und einen Fernseher spiegelt. Hinter eventprint zeigt die Sitzung das
+`eventprint-displays` (`deploy/displays.sh`), das einen Fernseher auf das Panel
+spiegelt; gedreht wird das Panel vom Kiosk selbst. Hinter eventprint zeigt die Sitzung das
 Hintergrundbild aus `cmd/gift-app/img`, beim Start, während eines Updates und
 wenn eventprint neu startet.
 

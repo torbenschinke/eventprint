@@ -48,8 +48,8 @@ write_if_changed() {
 install -d -m 0750 /var/lib/eventprint
 
 # ----------------------------------------------------------------- Anzeige ---
-# Dreht ein hochkant gebautes Panel ins Querformat und spiegelt einen
-# Fernseher. Läuft in der Sitzung neben eventprint (install.yml: session).
+# Spiegelt einen Fernseher auf den Touchscreen. Läuft in der Sitzung neben
+# eventprint (install.yml: session).
 install_if_changed 0755 "${ROOT_DIR}/deploy/displays.sh" /usr/local/bin/eventprint-displays
 
 # Die Einstellungen dieser Box. Der Launcher liest die Datei bei jedem Start;
@@ -69,8 +69,8 @@ if [[ ! -e /etc/default/eventprint ]]; then
 #EVENTPRINT_NAS_USER=…
 #EVENTPRINT_NAS_PASSWORD=…
 #
-# Anzeige, siehe README, Abschnitt Bildschirme:
-#EVENTPRINT_ROTATE=left
+# Anzeige, siehe README, Abschnitt Bildschirme; gedreht wird unter
+# Einstellungen → Anzeige:
 #EVENTPRINT_UI_DENSITY=2
 EOF
 fi

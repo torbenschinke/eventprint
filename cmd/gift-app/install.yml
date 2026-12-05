@@ -29,13 +29,16 @@ build:
   env:
     CGO_ENABLED: "1"
 
+# Die Box steht quer. Ein hochkant gebautes Panel wie das Touch Display 2
+# startet deshalb um 270° gedreht; Einstellungen → Anzeige dreht es anders.
+orientation: landscape
+
 env:
   # Unter dem Kiosk gibt es kein STATE_DIRECTORY von systemd.
   EVENTPRINT_DATA_DIR: /var/lib/eventprint
   EVENTPRINT_RUNTIME_DIR: /run/eventprint
 
-# Dreht ein hochkant gebautes Panel ins Querformat und spiegelt einen
-# Fernseher; deploy/setup.sh legt es ab.
+# Spiegelt einen Fernseher auf den Touchscreen; deploy/setup.sh legt es ab.
 session:
   - /usr/local/bin/eventprint-displays
 

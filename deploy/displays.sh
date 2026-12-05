@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
-# Richtet die Bildschirme der Kiosk-Sitzung unter labwc ein: den Touchscreen
-# drehen, einen Fernseher spiegeln.
+# Spiegelt einen Fernseher auf den Touchscreen. Läuft in der Kiosk-Sitzung von
+# gift neben eventprint (cmd/gift-app/install.yml: session).
+#
+# Gedreht wird der Touchscreen nicht mehr hier, sondern vom Kiosk: install.yml
+# verlangt das Querformat, ein hochkant gebautes Panel wie das Touch Display 2
+# startet also gedreht, und Einstellungen → Anzeige dreht es anders. Der
+# Kiosk sagt dann auch dem Touch, wie das Bild steht. Hier wird die Drehung
+# nur gelesen, damit der Fernseher dieselbe Fläche zeigt.
 #
 # Warum Wayland und nicht mehr X11: Auf dem Raspberry Pi 5 rendert die GPU
 # (V3D), das DSI-Panel haengt aber am RP1. X11 kann dort nicht auf das fertige
@@ -24,14 +30,6 @@ PRIMARY="${EVENTPRINT_PRIMARY_OUTPUT:-}"
 # INTERVAL ist der Takt, in dem nach neuen Bildschirmen gesehen wird.
 INTERVAL="${EVENTPRINT_DISPLAY_POLL:-5}"
 
-# ROTATE dreht den Touchscreen. "auto" dreht ein hochkant gebautes Panel ins
-# Querformat: Das Raspberry Pi Touch Display 2 (5 und 7 Zoll) meldet
-# 720x1280, die Box steht aber quer. "right" ist am Panel in der Halterung der
-# Box ausprobiert. Wer das Panel andersherum einbaut, setzt in
-# /etc/default/eventprint EVENTPRINT_ROTATE=left. Sonst: normal, left, right,
-# inverted – die Namen von xrandr, damit alte Einstellungen weiter gelten.
-ROTATE="${EVENTPRINT_ROTATE:-auto}"
-
 # DENSITY erzwingt die Pixeldichte der Oberflaeche (1 oder 2). Leer heisst:
 # Die Fotobox bemisst sich selbst.
 DENSITY="${EVENTPRINT_UI_DENSITY:-}"
@@ -48,19 +46,8 @@ outputs_json() {
   wlr-randr --json 2>/dev/null || printf '[]'
 }
 
-# transform_for uebersetzt eine Drehung in die Sprache von wlroots. Die
-# Richtungen sind gegenlaeufig: xrandr "right" ist wlroots "270".
-transform_for() {
-  case "$1" in
-    left) printf '90' ;;
-    right) printf '270' ;;
-    inverted) printf '180' ;;
-    *) printf 'normal' ;;
-  esac
-}
-
 apply() {
-  local json names primary o mode w h rot transform lw lh mw scale
+  local json names primary o mode w h transform lw lh mw scale
   json="$(outputs_json)"
   mapfile -t names < <(jq -r '.[].name' <<<"${json}")
 
@@ -89,22 +76,14 @@ apply() {
   w="${mode%%x*}"
   h="${mode#*x}"
 
-  rot="${ROTATE}"
-  if [[ "${rot}" == "auto" ]]; then
-    rot="normal"
-    if (( h > w )); then
-      rot="right"
-    fi
-  fi
-  transform="$(transform_for "${rot}")"
-
-  log "${primary}: ${mode}, gedreht ${rot}"
-  wlr-randr --output "${primary}" --on --mode "${mode}" --transform "${transform}" --pos 0,0 --scale 1
+  # Die Drehung, die der Kiosk eingestellt hat.
+  transform="$(jq -r --arg o "${primary}" '.[] | select(.name == $o) | .transform' <<<"${json}")"
+  log "${primary}: ${mode}, gedreht ${transform}"
 
   # Die Flaeche, die der Touchscreen zeigt, gedreht gemessen.
   lw="${w}"
   lh="${h}"
-  if [[ "${transform}" == "90" || "${transform}" == "270" ]]; then
+  if [[ "${transform}" == *90 || "${transform}" == *270 ]]; then
     lw="${h}"
     lh="${w}"
   fi
@@ -131,8 +110,7 @@ apply() {
   fi
 }
 
-# --once richtet einmal ein und endet. Die Sitzung ruft es vor der Freigabe
-# des Bildschirms, damit die Fotobox gleich mit der richtigen Drehung startet.
+# --once richtet einmal ein und endet.
 if [[ "${1:-}" == "--once" ]]; then
   apply
   exit 0
@@ -140,7 +118,9 @@ fi
 
 last=""
 while true; do
-  now="$(outputs_json | jq -r '[.[] | "\(.name):\(.modes | length)"] | join(" ")')"
+  # Die Drehung gehört dazu: Dreht Einstellungen → Anzeige den Touchscreen,
+  # muss der Fernseher neu skaliert werden.
+  now="$(outputs_json | jq -r '[.[] | "\(.name):\(.modes | length):\(.transform)"] | join(" ")')"
 
   # Nur handeln, wenn sich etwas geaendert hat: Jede Umstellung laesst den
   # Bildschirm kurz flackern.
