@@ -14,7 +14,7 @@ require (
 	github.com/worldiety/speclink v0.0.0-20260831090958-199319ad63d3
 	go.wdy.de/nago v0.0.0-20260926144453-71642511cc02
 	gocv.io/x/gocv v0.43.0
-	golang.org/x/crypto v0.45.0
+	golang.org/x/crypto v0.52.0
 	golang.org/x/image v0.45.0
 	golang.org/x/text v0.43.0
 	rsc.io/qr v0.2.0
@@ -25,7 +25,7 @@ require (
 	github.com/ebitengine/hideconsole v1.0.0 // indirect
 	github.com/ebitengine/oto/v3 v3.5.0 // indirect
 	github.com/geoffgarside/ber v1.1.0 // indirect
-	github.com/go-chi/chi/v5 v5.2.3 // indirect
+	github.com/go-chi/chi/v5 v5.4.0 // indirect
 	github.com/go-chi/cors v1.2.2 // indirect
 	github.com/go-text/typesetting v0.3.5 // indirect
 	github.com/godbus/dbus/v5 v5.2.4 // indirect
@@ -35,7 +35,7 @@ require (
 	github.com/gosimple/unidecode v1.0.1 // indirect
 	github.com/jfreymuth/pulse v0.1.3 // indirect
 	github.com/joho/godotenv v1.5.1 // indirect
-	github.com/klauspost/compress v1.18.0 // indirect
+	github.com/klauspost/compress v1.18.7 // indirect
 	github.com/laher/mergefs v0.1.1 // indirect
 	github.com/rogpeppe/go-internal v1.14.1 // indirect
 	github.com/tidwall/btree v1.8.1 // indirect
