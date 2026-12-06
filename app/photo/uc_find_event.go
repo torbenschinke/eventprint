@@ -1,9 +1,9 @@
 package photo
 
 import (
-	"errors"
-
 	"go.wdy.de/nago/application/permission"
+
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // FindEvent liefert die Fotos genau einer Feier, die neuesten zuerst.
@@ -23,7 +23,7 @@ func NewFindEvent(repo Repository) FindEvent {
 		// Ohne Feier wäre die Abfrage "alle privaten Fotos" – genau das,
 		// was dieser Anwendungsfall verhindern soll.
 		if event == "" {
-			return nil, errors.New("es läuft keine Feier")
+			return nil, localerr.New(msgNoEvent)
 		}
 
 		return query(repo, Query{Scope: ScopeEvent, Event: event, Limit: limit})

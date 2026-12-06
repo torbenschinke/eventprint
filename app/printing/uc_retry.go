@@ -8,7 +8,8 @@ import (
 	"time"
 
 	"go.wdy.de/nago/application/permission"
-	"go.wdy.de/nago/pkg/std"
+
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // Retry stellt einen fehlgeschlagenen Auftrag erneut in die Warteschlange.
@@ -29,12 +30,12 @@ func NewRetry(ctx context.Context, mutex *sync.Mutex, repo Repository, printer P
 		}
 
 		if optJob.IsNone() {
-			return std.NewLocalizedError("Unbekannter Auftrag", "Der Druckauftrag existiert nicht mehr.")
+			return localerr.New(msgJobUnknown)
 		}
 
 		job := optJob.Unwrap()
 		if !job.State.Done() {
-			return std.NewLocalizedError("Auftrag läuft noch", "Dieser Druckauftrag wird gerade abgearbeitet.")
+			return localerr.New(msgJobRunning)
 		}
 
 		// Der vorherige Auftrag kann noch in der Warteschlange des

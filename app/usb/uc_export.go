@@ -3,7 +3,6 @@ package usb
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -11,7 +10,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/worldiety/i18n"
 	"go.wdy.de/nago/application/permission"
+
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // Export kopiert Fotos der Fotobox auf einen USB-Stick.
@@ -68,8 +70,12 @@ type NotEnoughSpaceError struct {
 	Free   int64
 }
 
-func (e NotEnoughSpaceError) Error() string {
-	return fmt.Sprintf("auf dem USB-Stick ist nicht genug Platz: benötigt werden %s, frei sind %s", FormatSize(e.Needed), FormatSize(e.Free))
+func (e NotEnoughSpaceError) Error() string { return e.Unwrap().Error() }
+
+// Unwrap liefert den Satz als übersetzbaren Fehler. So findet localerr.Text
+// ihn und zeigt ihn in der Sprache des Geräts.
+func (e NotEnoughSpaceError) Unwrap() error {
+	return localerr.New(msgNotEnoughSpace, i18n.String("needed", FormatSize(e.Needed)), i18n.String("free", FormatSize(e.Free)))
 }
 
 // perFileSlack ist der Verschnitt je Datei. FAT belegt immer ganze Cluster,
@@ -127,7 +133,7 @@ func NewExport(runner Runner, free FreeSpace) Export {
 		if needed > 0 {
 			avail, err := free(mp)
 			if err != nil {
-				return report, fmt.Errorf("der freie Platz auf dem USB-Stick lässt sich nicht ermitteln: %w", err)
+				return report, localerr.Wrap(err, msgFreeSpace)
 			}
 
 			if needed > avail {
@@ -136,7 +142,7 @@ func NewExport(runner Runner, free FreeSpace) Export {
 		}
 
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return report, fmt.Errorf("der Ordner %s lässt sich auf dem USB-Stick nicht anlegen: %w", SanitizeFolder(cmd.Folder), err)
+			return report, localerr.Wrap(err, msgMkdir, i18n.String("folder", SanitizeFolder(cmd.Folder)))
 		}
 
 		total := len(plan)
@@ -147,7 +153,7 @@ func NewExport(runner Runner, free FreeSpace) Export {
 				report.Skipped++
 			} else {
 				if err := copyFile(ctx, p.src, p.dst); err != nil {
-					return report, fmt.Errorf("%s ließ sich nicht auf den USB-Stick kopieren: %w", filepath.Base(p.dst), err)
+					return report, localerr.Wrap(err, msgCopy, i18n.String("name", filepath.Base(p.dst)))
 				}
 
 				report.Copied++
@@ -195,11 +201,11 @@ func planExport(dir string, files []File) ([]planned, error) {
 	for _, f := range files {
 		st, err := os.Stat(f.Path)
 		if err != nil {
-			return nil, fmt.Errorf("das Foto %s ist auf der Fotobox nicht mehr lesbar: %w", f.Name, err)
+			return nil, localerr.Wrap(err, msgSourceUnreadable, i18n.String("name", f.Name))
 		}
 
 		if !st.Mode().IsRegular() {
-			return nil, fmt.Errorf("%s ist keine Bilddatei", f.Name)
+			return nil, localerr.New(msgNotImageFile, i18n.String("name", f.Name))
 		}
 
 		name := sanitizeFileName(f.Name)
@@ -250,14 +256,14 @@ func placeFile(dir, name string, size int64, taken map[string]bool) (planned, er
 			taken[key] = true
 			return planned{dst: dst}, nil
 		case err != nil:
-			return planned{}, fmt.Errorf("auf dem USB-Stick lässt sich %s nicht prüfen: %w", candidate, err)
+			return planned{}, localerr.Wrap(err, msgCheckTarget, i18n.String("name", candidate))
 		case st.Mode().IsRegular() && st.Size() == size:
 			taken[key] = true
 			return planned{dst: dst, skip: true}, nil
 		}
 	}
 
-	return planned{}, fmt.Errorf("für %s findet sich auf dem USB-Stick kein freier Dateiname", name)
+	return planned{}, localerr.New(msgNoFreeName, i18n.String("name", name))
 }
 
 // copyFile kopiert über eine versteckte Zwischendatei.

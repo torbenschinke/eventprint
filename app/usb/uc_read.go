@@ -2,14 +2,15 @@ package usb
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/worldiety/i18n"
 	"go.wdy.de/nago/application/permission"
+
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // Read lädt ein Bild vom Stick, etwa um es zu drucken.
@@ -36,14 +37,14 @@ func NewRead(runner Runner) Read {
 		}
 
 		if !filepath.IsAbs(path) || !isImageName(path) {
-			return nil, fmt.Errorf("%s ist kein Bild auf einem USB-Stick", filepath.Base(path))
+			return nil, localerr.New(msgReadNotImage, i18n.String("name", filepath.Base(path)))
 		}
 
 		// Symbolische Verknüpfungen auflösen, bevor geprüft wird: Ein Stick
 		// mit ext4 kann eine Verknüpfung "foto.jpg -> /etc/shadow" tragen.
 		resolved, err := filepath.EvalSymlinks(path)
 		if err != nil {
-			return nil, fmt.Errorf("das Bild %s ist nicht lesbar: %w", filepath.Base(path), err)
+			return nil, localerr.Wrap(err, msgReadUnreadable, i18n.String("name", filepath.Base(path)))
 		}
 
 		drives, err := h.drives(ctx)
@@ -52,12 +53,12 @@ func NewRead(runner Runner) Read {
 		}
 
 		if !insideMountPoint(resolved, drives) {
-			return nil, errors.New("das Bild liegt nicht auf einem angeschlossenen USB-Stick")
+			return nil, localerr.New(msgReadOutside)
 		}
 
 		f, err := os.Open(resolved)
 		if err != nil {
-			return nil, fmt.Errorf("das Bild %s ist nicht lesbar: %w", filepath.Base(path), err)
+			return nil, localerr.Wrap(err, msgReadUnreadable, i18n.String("name", filepath.Base(path)))
 		}
 		defer f.Close()
 
@@ -67,22 +68,23 @@ func NewRead(runner Runner) Read {
 		}
 
 		if !st.Mode().IsRegular() {
-			return nil, fmt.Errorf("%s ist keine Bilddatei", filepath.Base(path))
+			return nil, localerr.New(msgNotImageFile, i18n.String("name", filepath.Base(path)))
 		}
 
 		if st.Size() > maxReadSize {
-			return nil, fmt.Errorf("das Bild %s ist mit %s zu groß; höchstens %s werden geladen", filepath.Base(path), FormatSize(st.Size()), FormatSize(maxReadSize))
+			return nil, localerr.New(msgReadTooLargeSize, i18n.String("name", filepath.Base(path)),
+				i18n.String("size", FormatSize(st.Size())), i18n.String("max", FormatSize(maxReadSize)))
 		}
 
 		// Auch beim Lesen begrenzen: Die Größe kann sich zwischen Stat und
 		// Lesen ändern.
 		data, err := io.ReadAll(io.LimitReader(f, maxReadSize+1))
 		if err != nil {
-			return nil, fmt.Errorf("das Bild %s ist nicht lesbar: %w", filepath.Base(path), err)
+			return nil, localerr.Wrap(err, msgReadUnreadable, i18n.String("name", filepath.Base(path)))
 		}
 
 		if len(data) > maxReadSize {
-			return nil, fmt.Errorf("das Bild %s ist zu groß", filepath.Base(path))
+			return nil, localerr.New(msgReadTooLarge, i18n.String("name", filepath.Base(path)))
 		}
 
 		return data, nil

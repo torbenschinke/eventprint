@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/worldiety/i18n"
 )
 
 // cancelExecutable ist das CUPS-Kommando, mit dem ein übergebener Auftrag
@@ -264,7 +266,7 @@ func AwaitJob(ctx context.Context, queue, jobID string, timeout, interval time.D
 						Done:    true,
 						Success: false,
 						Reason:  "vanished",
-						Message: "CUPS kennt den Auftrag nicht mehr. Er wurde vermutlich außerhalb der Fotobox abgebrochen.",
+						Message: jobVanished.Get(german()),
 					}
 				}
 			}
@@ -278,8 +280,7 @@ func AwaitJob(ctx context.Context, queue, jobID string, timeout, interval time.D
 		// der Abfrage und vor der Frist erkannt werden, sonst meldete es sich
 		// als Zeitüberschreitung.
 		if ctx.Err() != nil {
-			return abandonJob(ctx, jobID, "canceled",
-				"Die Fotobox wurde beendet. Der Auftrag wurde aus der CUPS-Warteschlange entfernt.")
+			return abandonJob(ctx, jobID, "canceled", jobShutDown.Get(german()))
 		}
 		if stopped {
 			deadline = deadline.Add(now.Sub(last))
@@ -294,15 +295,12 @@ func AwaitJob(ctx context.Context, queue, jobID string, timeout, interval time.D
 
 		if now.After(deadline) {
 			return abandonJob(ctx, jobID, "timeout",
-				"CUPS hat den Auftrag auch nach "+timeout.String()+" nicht als abgeschlossen gemeldet. "+
-					"Er wurde aus der Warteschlange entfernt, damit der Drucker ihn nicht später von sich aus nachdruckt. "+
-					"Möglicherweise ist das Blatt dennoch entstanden.")
+				jobTimeout.Get(german(), i18n.String("timeout", timeout.String())))
 		}
 
 		select {
 		case <-ctx.Done():
-			return abandonJob(ctx, jobID, "canceled",
-				"Die Fotobox wurde beendet. Der Auftrag wurde aus der CUPS-Warteschlange entfernt.")
+			return abandonJob(ctx, jobID, "canceled", jobShutDown.Get(german()))
 		case <-time.After(interval):
 		}
 	}
@@ -333,8 +331,7 @@ func abandonJob(ctx context.Context, jobID, reason, message string) Outcome {
 	if err := CancelJob(ctx, jobID); err != nil {
 		slog.Error("cannot cancel abandoned cups job", "printerJob", jobID, "reason", reason, "err", err)
 
-		message += " Achtung: Der Auftrag ließ sich nicht aus der CUPS-Warteschlange entfernen. " +
-			"Solange er dort liegt, kann der Drucker ihn erneut ausgeben – im Terminal hilft 'cancel -a'."
+		message += " " + jobNotRemoved.Get(german())
 	}
 
 	return Outcome{Done: true, Success: false, Reason: reason, Message: message}

@@ -1,11 +1,12 @@
 package photo
 
 import (
-	"errors"
 	"fmt"
 	"sync"
 
 	"go.wdy.de/nago/application/permission"
+
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // PurgeEvent entfernt alle Fotos einer Feier samt Originalen und liefert
@@ -23,7 +24,7 @@ func NewPurgeEvent(mutex *sync.Mutex, repo Repository, originals Originals) Purg
 		}
 
 		if event == "" {
-			return 0, errors.New("ohne Feier gibt es nichts abzuschließen")
+			return 0, localerr.New(msgNoEventToPurge)
 		}
 
 		// Erst sperren, dann suchen: Ein Foto, das in diesem Augenblick noch

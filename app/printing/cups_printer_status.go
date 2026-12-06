@@ -4,6 +4,10 @@ import (
 	"context"
 	"os/exec"
 	"strings"
+
+	"github.com/worldiety/i18n"
+
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // PrinterStatus beschreibt den Zustand einer CUPS-Warteschlange.
@@ -48,36 +52,48 @@ func (s PrinterStatus) OK() bool {
 }
 
 // Problem beschreibt in einem Satz, was der Aufstellung im Weg steht.
-// Ein leeres Ergebnis bedeutet, dass alles bereit ist.
+// Ein leeres Ergebnis bedeutet, dass alles bereit ist. Der Satz ist deutsch;
+// die Oberfläche zeigt ihn mit [PrinterStatus.ProblemIn] in ihrer Sprache.
 func (s PrinterStatus) Problem() string {
+	return s.ProblemIn(german())
+}
+
+// ProblemIn ist [PrinterStatus.Problem] in der Sprache von b. Name der
+// Warteschlange, Fehler und Gerätemeldung stehen darin, wie sie sind.
+func (s PrinterStatus) ProblemIn(b *i18n.Bundle) string {
 	switch {
 	case s.Err != nil:
-		return "Der Zustand des Druckers konnte nicht ermittelt werden: " + s.Err.Error()
+		return statusUnknown.Get(b, i18n.String("err", localerr.Text(s.Err, b)))
 	case !s.Exists:
-		return "Die Warteschlange " + s.Queue + " ist in CUPS nicht eingerichtet."
+		return statusNoQueue.Get(b, i18n.String("queue", s.Queue))
 	case !s.Enabled:
-		return "Der Drucker ist angehalten. " + s.cause() +
-			"Die Fotobox gibt ihn in kurzen Abständen selbst wieder frei; nach einem Wechsel geht es mit \"Weiter drucken\" sofort weiter."
+		cause := s.cause(b)
+		if cause != "" {
+			cause += " "
+		}
+
+		return statusPaused.Get(b, i18n.String("cause", cause))
 	case !s.Accepting:
-		return "Die Warteschlange nimmt keine neuen Aufträge an."
+		return statusRejecting.Get(b)
 	default:
 		return ""
 	}
 }
 
-// cause übersetzt die Gerätemeldung in die Handlung, die sie verlangt.
+// cause übersetzt die Gerätemeldung in die Handlung, die sie verlangt, in
+// der Sprache von b.
 //
 // Die Meldungen stammen aus dem Gutenprint-Backend und sind nicht übersetzt,
 // etwa "Printer not ready: Ribbon End, please correct..." oder "Fatal
 // Printer Error: 9999 => Communication Failure, halting queue!".
-func (s PrinterStatus) cause() string {
+func (s PrinterStatus) cause(b *i18n.Bundle) string {
 	lower := strings.ToLower(s.Message)
 
 	switch {
 	case strings.Contains(lower, "ribbon"), strings.Contains(lower, "paper"), strings.Contains(lower, "media"):
-		return "Papier oder Farbband ist leer. "
+		return causeMedia.Get(b)
 	case strings.Contains(lower, "communication"), strings.Contains(lower, "libusb"):
-		return "Die USB-Verbindung zum Drucker ist abgerissen. "
+		return causeUSB.Get(b)
 	default:
 		return ""
 	}

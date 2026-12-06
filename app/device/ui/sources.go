@@ -14,10 +14,12 @@ import (
 	"github.com/worldiety/gift/asset"
 	"github.com/worldiety/gift/geom"
 	"github.com/worldiety/gift/ui"
+	"github.com/worldiety/i18n"
 
 	"github.com/torbenschinke/eventprint/app/nas"
 	"github.com/torbenschinke/eventprint/app/photo"
 	"github.com/torbenschinke/eventprint/app/usb"
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 	"github.com/torbenschinke/eventprint/pkg/xgift"
 )
 
@@ -33,19 +35,15 @@ func usbKey(images []usb.Image) string {
 
 // importBar ist die Leiste zum Übernehmen fremder Fotos.
 func importBar(n int, hint string, busy bool, fn func()) gift.View {
-	label := "1 Foto ausgewählt"
-	if n > 1 {
-		label = fmt.Sprintf("%d Fotos ausgewählt", n)
-	}
-
-	action := pick2("Übernehmen und drucken", "Übernehmen")
+	label := trn(txtNSelectedPhotos, n)
+	action := pick2(tr(txtSrcImport), tr(txtSrcImportShort))
 	if busy {
-		action = "Wird übernommen …"
+		action = tr(txtSrcImporting)
 	}
 
 	info := gift.View(ui.VStack(title(label, sizeBody), muted(hint, sizeFootnote).MaxLines(1)).Gap(2).Flex(1))
 	if compact {
-		info = title(fmt.Sprintf("%d ausgewählt", n), sizeSubhead).MaxLines(1).Flex(1)
+		info = title(trv(txtNSelectedShort, i18n.Int("n", n)), sizeSubhead).MaxLines(1).Flex(1)
 	}
 
 	return floating(ui.HStack(
@@ -120,14 +118,14 @@ func (a *App) usbBrowser(ctx *gift.Context, st *states) gift.View {
 	d := res.Value()
 	headH := pick(88, 62)
 	header := func(sub string, extra ...gift.View) gift.View {
-		row := []gift.View{ui.VStack(title("USB-Stick", pick(sizeTitle1, sizeTitle2)), muted(sub, pick(sizeSubhead, sizeFootnote))).Gap(2).Flex(1)}
+		row := []gift.View{ui.VStack(title(tr(txtLibUSB), pick(sizeTitle1, sizeTitle2)), muted(sub, pick(sizeSubhead, sizeFootnote))).Gap(2).Flex(1)}
 		return ui.HStack(append(row, extra...)...).Gap(12).Align(geom.Center).
 			PaddingInsets(geom.Insets{Top: pick(14, 8), Left: pick(32, 16), Right: pick(32, 16), Bottom: 8}).
 			MinHeight(headH)
 	}
 
 	if len(d.drives) == 0 {
-		hint := "Kein USB-Stick eingesteckt. Stecke einen Stick ein – er erscheint hier von selbst."
+		hint := tr(txtSrcUSBNone)
 		if res.Err() != nil {
 			hint = humane(res.Err())
 		}
@@ -150,7 +148,7 @@ func (a *App) usbBrowser(ctx *gift.Context, st *states) gift.View {
 
 	bar := gift.View(ui.Box().Frame(1, 1))
 	if n := len(a.usbSelected); n > 0 {
-		bar = importBar(n, "Die Bilder werden auf die Box kopiert", ctx.Read(busy), func() {
+		bar = importBar(n, tr(txtSrcUSBCopyHint), ctx.Read(busy), func() {
 			paths := append([]asset.ID(nil), a.usbSelected...)
 			busy.Set(true)
 			a.importAsync(func(c context.Context) ([]photo.ID, error) {
@@ -179,7 +177,7 @@ func (a *App) usbBrowser(ctx *gift.Context, st *states) gift.View {
 		})
 	}
 
-	sub := fmt.Sprintf("%s · %s · %d Bilder", drive.Title(), drive.SizeText(), len(d.images))
+	sub := drive.TitleIn(ui.Texts()) + " · " + drive.SizeTextIn(ui.Texts()) + " · " + trn(txtNImages, len(d.images))
 
 	grid := ui.ImageGallery(g).
 		Layout(brickRows(rowHeight())).
@@ -193,7 +191,7 @@ func (a *App) usbBrowser(ctx *gift.Context, st *states) gift.View {
 		Flex(1)
 
 	return ui.ZStack(
-		floatingHeader(grid, header(sub, secondary("Auswerfen", func() { a.eject(drive.Path, func() { res.Load(load) }) })), headH),
+		floatingHeader(grid, header(sub, secondary(tr(txtEject), func() { a.eject(drive.Path, func() { res.Load(load) }) })), headH),
 		bar,
 	).Align(geom.Bottom).Flex(1)
 }
@@ -211,7 +209,7 @@ func (a *App) eject(path string, done func()) {
 			}
 
 			done()
-			a.show("Der USB-Stick kann jetzt abgezogen werden.")
+			a.show(tr(txtSrcUSBEjected))
 		})
 	}()
 }
@@ -249,18 +247,18 @@ func (a *App) nasBrowser(ctx *gift.Context, st *states) gift.View {
 	switch {
 	case !cfg.Configured():
 		return ui.VStack(
-			head("Nicht eingerichtet"),
+			head(tr(txtSrcNASUnset)),
 			ui.VStack(
-				muted("Trage dein NAS einmal in den Einstellungen ein – Adresse, Benutzer und Kennwort. Danach erscheinen seine Fotos hier.", sizeBody).MaxLines(3),
-				primary("Zu den Einstellungen", func() { a.k.OpenPage(pageSources) }),
+				muted(tr(txtSrcNASUnsetHint), sizeBody).MaxLines(3),
+				primary(tr(txtSrcNASSettings), func() { a.k.OpenPage(pageSources) }),
 			).Gap(16).Padding(pick(32, 16)).Align(geom.TopLeading),
 			fill(),
 		).Flex(1)
 	case !res.Loaded():
-		return xgift.Fill(ui.VStack(head(cfg.Title()+" · wird geöffnet …"), fill()).Background(ui.ColorSurface))
+		return xgift.Fill(ui.VStack(head(trv(txtSrcNASOpening, i18n.String("name", cfg.TitleIn(ui.Texts())))), fill()).Background(ui.ColorSurface))
 	case res.Err() != nil:
 		return ui.VStack(
-			head(res.Err().Error(), secondary("Erneut versuchen", func() { retry.Set(retry.Get() + 1) })),
+			head(localerr.Text(res.Err(), ui.Texts()), secondary(tr(txtSrcNASRetry), func() { retry.Set(retry.Get() + 1) })),
 			fill(),
 		).Flex(1)
 	}
@@ -288,14 +286,16 @@ func (a *App) nasBrowser(ctx *gift.Context, st *states) gift.View {
 		xgift.ShowSelection(g, a.nasSelected)
 	}
 
-	sub := fmt.Sprintf("%s · %d Ordner · %d Bilder", cfg.Title(), len(l.Folders), len(l.Images))
+	images := trn(txtNImages, len(l.Images))
 	if l.Truncated {
-		sub += " (die ersten)"
+		images = trn(txtNImagesFirst, len(l.Images))
 	}
+
+	sub := cfg.TitleIn(ui.Texts()) + " · " + trn(txtNFolders, len(l.Folders)) + " · " + images
 
 	bar := gift.View(ui.Box().Frame(1, 1))
 	if n := len(a.nasSelected); n > 0 {
-		bar = importBar(n, "Die Originale werden auf die Box kopiert", ctx.Read(busy), func() {
+		bar = importBar(n, tr(txtSrcNASCopyHint), ctx.Read(busy), func() {
 			ids := append([]asset.ID(nil), a.nasSelected...)
 			busy.Set(true)
 			a.importAsync(func(c context.Context) ([]photo.ID, error) {
@@ -338,9 +338,9 @@ func (a *App) nasBrowser(ctx *gift.Context, st *states) gift.View {
 	}
 
 	if len(l.Images) == 0 {
-		hint := "In diesem Ordner liegen keine Fotos."
+		hint := tr(txtSrcNASNoPhotos)
 		if len(l.Folders) > 0 {
-			hint = "Hier liegen nur Ordner. Tippe oben auf einen, um hineinzusehen."
+			hint = tr(txtSrcNASOnlyDirs)
 		}
 
 		rows = append(rows, muted(hint, sizeBody).MaxLines(2).PaddingInsets(geom.Insets{Left: pick(32, 16), Right: pick(32, 16), Top: 24}), fill())

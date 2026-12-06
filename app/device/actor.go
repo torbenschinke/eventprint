@@ -3,9 +3,11 @@ package device
 import (
 	"fmt"
 
+	"github.com/worldiety/i18n"
 	"go.wdy.de/nago/application/permission"
 
 	"github.com/torbenschinke/eventprint/app/photo"
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // Role ist die Rolle dessen, der gerade vor dem Gerät steht.
@@ -102,6 +104,21 @@ type PermissionDeniedError struct {
 	Permission permission.ID
 }
 
-func (e PermissionDeniedError) Error() string {
-	return fmt.Sprintf("als %s nicht erlaubt (%s)", e.Role, e.Permission)
+func (e PermissionDeniedError) Error() string { return e.Unwrap().Error() }
+
+// Unwrap liefert den Satz als übersetzbaren Fehler. So findet localerr.Text
+// ihn und zeigt ihn samt Rolle in der Sprache des Geräts.
+func (e PermissionDeniedError) Unwrap() error {
+	perm := i18n.String("permission", string(e.Permission))
+
+	switch e.Role {
+	case RoleOwner:
+		return localerr.New(msgDeniedOwner, perm)
+	case RoleGuest:
+		return localerr.New(msgDeniedGuest, perm)
+	case RoleOperator:
+		return localerr.New(msgDeniedOperator, perm)
+	default:
+		return localerr.New(msgDeniedRole, i18n.String("role", e.Role.String()), perm)
+	}
 }

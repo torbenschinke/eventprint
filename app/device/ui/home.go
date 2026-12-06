@@ -10,6 +10,7 @@ import (
 	"github.com/worldiety/gift/icon/outline"
 	"github.com/worldiety/gift/kiosk"
 	"github.com/worldiety/gift/ui"
+	"github.com/worldiety/i18n"
 
 	"github.com/torbenschinke/eventprint/app/device"
 	"github.com/torbenschinke/eventprint/app/photo"
@@ -70,13 +71,13 @@ func (a *App) statusItems(ctx *gift.Context, k *kiosk.Kiosk) []kiosk.StatusItem 
 	res.LoadKeyed(tick/5, func() (status, error) { return a.loadStatus(), nil })
 	s := res.Value()
 
-	cloud, dot := "Upload", green
+	cloud, dot := tr(txtHomeStatusUpload), green
 	if s.relay != relay.StateReady {
-		cloud, dot = "Kein Upload", orange
+		cloud, dot = tr(txtHomeStatusNoUpload), orange
 	}
 
 	return []kiosk.StatusItem{
-		{Icon: outline.Printer, Text: fmt.Sprintf("%d Blatt", s.paper)},
+		{Icon: outline.Printer, Text: trn(txtHomeStatusPaper, s.paper)},
 		{Icon: outline.CloudArrowUp, Text: cloud, Tint: dot},
 	}
 }
@@ -146,16 +147,13 @@ func (a *App) homeScreen(ctx *gift.Context, st *states) gift.View {
 // greeting ist die Uhrzeit groß wie auf einem Sperrbildschirm und darunter,
 // was ansteht.
 func (a *App) greeting(d homeData) gift.View {
-	line := "Keine neuen Fotos"
-	switch {
-	case d.unseen == 1:
-		line = "1 neues Foto wartet im Eingang"
-	case d.unseen > 1:
-		line = fmt.Sprintf("%d neue Fotos warten im Eingang", d.unseen)
+	line := tr(txtHomeNoNewPhotos)
+	if d.unseen > 0 {
+		line = trn(txtHomeUnseen, d.unseen)
 	}
 
 	return ui.VStack(
-		ui.Text(time.Now().Format("15:04")).FontSize(pick(sizeDisplay, sizeLargeTitle)).Font(boldFont),
+		ui.Text(clock(time.Now())).FontSize(pick(sizeDisplay, sizeLargeTitle)).Font(boldFont),
 		ui.Text(line).FontSize(pick(sizeTitle3, sizeSubhead)).Font(boldFont).Foreground(ui.ColorSecondaryLabel),
 	).Gap(pick(2, 0)).Align(geom.Leading).PaddingInsets(geom.Insets{Left: 4})
 }
@@ -213,22 +211,22 @@ func (a *App) inboxWidget(st *states, d homeData, width float32) gift.View {
 	}
 
 	if len(thumbs) == 0 {
-		thumbs = append(thumbs, muted("Noch nichts angekommen. Scanne den QR-Code mit dem Handy, um Fotos zu senden.", pick(sizeBody, sizeSubhead)).MaxLines(3).Flex(1).MinHeight(edge))
+		thumbs = append(thumbs, muted(tr(txtHomeInboxEmpty), pick(sizeBody, sizeSubhead)).MaxLines(3).Flex(1).MinHeight(edge))
 	}
 
-	head := []gift.View{caps("EINGANG")}
+	head := []gift.View{caps(tr(txtHomeInboxHeader))}
 	if d.unseen > 0 {
-		head = append(head, ui.Badge(fmt.Sprintf("%d neu", d.unseen)).Color(blue))
+		head = append(head, ui.Badge(trv(txtHomeInboxNew, i18n.Int("n", d.unseen))).Color(blue))
 	}
 
-	head = append(head, fill(), link(pick2("Alle ansehen", "Alle"), func() { a.openLibrary(photo.ScopeInbox, "") }))
+	head = append(head, fill(), link(pick2(tr(txtHomeSeeAll), tr(txtHomeSeeAllShort)), func() { a.openLibrary(photo.ScopeInbox, "") }))
 
 	footer := gift.View(ui.HStack(
-		muted("Vom Handy und von der Kamera – gedruckt wird erst, wenn du wählst.", sizeSubhead).MaxLines(2).Flex(1),
-		primary("Auswählen und drucken", func() { a.openLibrary(photo.ScopeInbox, "") }),
+		muted(tr(txtHomeInboxFooter), sizeSubhead).MaxLines(2).Flex(1),
+		primary(tr(txtHomeSelectAndPrint), func() { a.openLibrary(photo.ScopeInbox, "") }),
 	).Gap(16).Align(geom.Center))
 	if compact {
-		footer = primary("Auswählen und drucken", func() { a.openLibrary(photo.ScopeInbox, "") })
+		footer = primary(tr(txtHomeSelectAndPrint), func() { a.openLibrary(photo.ScopeInbox, "") })
 	}
 
 	return glassCard(
@@ -240,42 +238,42 @@ func (a *App) inboxWidget(st *states, d homeData, width float32) gift.View {
 }
 
 func (a *App) printerWidget(st *states, d homeData) gift.View {
-	state, color := "Bereit", greenText
+	state, color := tr(txtJobsPrinterReady), greenText
 	switch {
 	case d.settings.Printer.TestMode():
-		state, color = "Testbetrieb", orange
+		state, color = tr(txtJobsPrinterTestMode), orange
 	case !d.printer.OK():
-		state, color = "Gestört", red
+		state, color = tr(txtJobsPrinterFault), red
 	}
 
 	capacity := max(d.settings.PaperCapacity, 1)
 	frac := float64(d.settings.PaperLeft) / float64(capacity)
 
 	detail := state + " · Citizen CZ-01"
-	if p := d.printer.Problem(); p != "" && !d.settings.Printer.TestMode() {
+	if p := d.printer.ProblemIn(ui.Texts()); p != "" && !d.settings.Printer.TestMode() {
 		detail = p
 	}
 
 	return glassCard(
-		caps("DRUCKER"),
+		caps(tr(txtHomePrinterHeader)),
 		fill(),
 		ui.VStack(
 			ui.Text(fmt.Sprint(d.settings.PaperLeft)).FontSize(pick(sizeDisplay, sizeLargeTitle)).Font(boldFont),
-			muted(fmt.Sprintf("von %d Blatt", capacity), pick(sizeSubhead, sizeFootnote)),
+			muted(trn(txtHomePaperCapacity, capacity), pick(sizeSubhead, sizeFootnote)),
 		).Align(geom.Center),
 		ui.ProgressBar(frac).Tint(green).Frame(geom.Unbounded(), pick(8, 6)),
 		ui.Text(detail).FontSize(pick(sizeSubhead, sizeCaption)).Font(boldFont).Foreground(color).MaxLines(2).Align(ui.AlignCenter),
 		fill(),
-		ui.HStack(fill(), link(pick2("Aufträge ansehen", "Aufträge"), func() { a.open(appJobs) }), fill()),
+		ui.HStack(fill(), link(pick2(tr(txtHomeViewJobs), tr(txtHomeViewJobsShort)), func() { a.open(appJobs) }), fill()),
 	).Flex(1)
 }
 
 func (a *App) phoneWidget(d homeData) gift.View {
 	edge := pick(150, clamp(vh()*0.2, 64, 120))
 
-	hint := "Kamera öffnen, Code scannen, Fotos wählen. Sie landen im Eingang – gedruckt wird erst, wenn du hier auswählst."
+	hint := tr(txtHomePhoneHint)
 	if compact {
-		hint = "Code scannen, Fotos wählen – sie landen im Eingang."
+		hint = tr(txtHomePhoneHintShort)
 	}
 
 	// Ohne Upload-Dienst gibt es keinen Code; dann steht dort, warum, als
@@ -286,11 +284,11 @@ func (a *App) phoneWidget(d homeData) gift.View {
 		code = ui.VStack(xgift.QRCode(d.address.URL, edge-pick(24, 14))).
 			Padding(pick(12, 7)).Background(white).CornerRadius(pick(20, 14))
 	} else {
-		hint = orDash(d.address.Problem) + " Einrichten unter Einstellungen → Handy-Upload."
+		hint = trv(txtHomePhoneSetup, i18n.String("problem", orDash(d.address.ProblemIn(ui.Texts()))))
 	}
 
 	return glassCard(
-		caps(pick2("VOM HANDY SENDEN", "VOM HANDY")),
+		caps(pick2(tr(txtHomePhoneHeader), tr(txtHomePhoneHeaderShort))),
 		ui.HStack(
 			code,
 			muted(hint, pick(sizeSubhead, sizeFootnote)).MaxLines(6).Flex(1),
@@ -303,17 +301,17 @@ func (a *App) phoneWidget(d homeData) gift.View {
 func (a *App) kioskWidget(st *states, d homeData) gift.View {
 	name := d.settings.EventTitle
 	if name == "" {
-		name = "Nächste Feier"
+		name = tr(txtHomeNextParty)
 	}
 
-	hint := "Aktiv bis zum Neustart"
+	hint := tr(txtHomeUntilRestart)
 
 	return glassPane(pick(28, 20), ui.RGBA(40, 28, 6, 120),
-		ui.Text("KIOSK-MODUS").FontSize(sizeCaption).Font(boldFont).Foreground(ui.RGB(0xFF, 0xCF, 0x73)),
+		ui.Text(tr(txtHomeKioskMode)).FontSize(sizeCaption).Font(boldFont).Foreground(ui.RGB(0xFF, 0xCF, 0x73)),
 		title(name, pick(sizeTitle3, sizeBody)).Foreground(white).MaxLines(1),
 		ui.HStack(
 			ui.Text(hint).FontSize(pick(sizeFootnote, sizeCaption)).Foreground(ui.RGBA(255, 255, 255, 190)).MaxLines(1).Flex(1),
-			filled("Kiosk starten", amber, ink, func() { a.openSheet(SheetKioskStart) }),
+			filled(tr(txtHomeStartKiosk), amber, ink, func() { a.openSheet(SheetKioskStart) }),
 		).Gap(12).Align(geom.Center),
 	).Gap(pick(6, 3)).
 		Padding(pick(20, 12)).

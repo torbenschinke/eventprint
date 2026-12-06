@@ -3,6 +3,7 @@ package relay
 import (
 	"net/url"
 
+	"github.com/worldiety/i18n"
 	"go.wdy.de/nago/application/permission"
 )
 
@@ -13,8 +14,28 @@ type Address struct {
 
 	State State
 
-	// Problem erklärt einen leeren Code in Worten.
+	// Problem erklärt einen leeren Code in Worten, auf Deutsch. Die
+	// Oberfläche zeigt ihn mit [Address.ProblemIn] in ihrer Sprache.
 	Problem string
+
+	// problem ist Problem als Text, der sich in jeder Sprache nachschlagen
+	// lässt; ohne ihn gilt Problem, wie es ist.
+	problem i18n.StrHnd
+}
+
+// ProblemIn ist [Address.Problem] in der Sprache von b.
+func (a Address) ProblemIn(b *i18n.Bundle) string {
+	if a.problem == 0 {
+		return a.Problem
+	}
+
+	return a.problem.Get(b)
+}
+
+// explain hält fest, warum es keinen Code gibt.
+func (a *Address) explain(h i18n.StrHnd) {
+	a.problem = h
+	a.Problem = h.Get(german())
 }
 
 // UploadAddress liefert die Adresse für den QR-Code.
@@ -34,15 +55,15 @@ func NewUploadAddress(p *Poller) UploadAddress {
 		a := Address{State: p.State()}
 		switch a.State {
 		case StateOff:
-			a.Problem = "Kein Upload-Dienst eingerichtet."
+			a.explain(problemOff)
 			return a, nil
 		case StateMissingToken:
-			a.Problem = "Für den Upload-Dienst fehlt das Zugangstoken."
+			a.explain(problemMissingToken)
 			return a, nil
 		case StateConnecting:
-			a.Problem = "Verbindung zum Upload-Dienst wird aufgebaut."
+			a.explain(problemConnecting)
 			if e := p.LastError(); e != "" {
-				a.Problem = "Upload-Dienst nicht erreichbar."
+				a.explain(problemUnreachable)
 			}
 
 			return a, nil

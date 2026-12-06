@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 	"github.com/torbenschinke/eventprint/pkg/xgift"
 )
 
@@ -66,13 +67,9 @@ const (
 	sizeDisplay    = 64 // große Zahlen: Uhr und Blattzähler
 )
 
-// Die Höhen der Knöpfe: controlHeight für jeden, die Mindestgröße eines
-// Fingerziels in gift, prominentHeight für die Hauptaktion eines
-// Bildschirms.
-const (
-	controlHeight   = ui.ControlHitTarget
-	prominentHeight = 52
-)
+// controlHeight ist die Höhe eines Bedienelements, die eines Knopfs der
+// Größe ui.ControlRegular und die Mindestgröße eines Fingerziels in gift.
+const controlHeight = ui.ControlHitTarget
 
 var (
 	blue        = ui.RGB(0x0A, 0x66, 0xD9)
@@ -102,7 +99,6 @@ var (
 	wallpaper  ui.Color // Hintergrund des Home-Bildschirms
 	canvas     ui.Color // Tisch unter der Druckvorschau
 	notice     ui.Color // Hinweisfläche, warm
-	dangerWash ui.Color // Fläche hinter einer zerstörenden Aktion
 	tileA      ui.Color // Platzhalter der Kacheln
 	tileB      ui.Color
 	tileError  ui.Color
@@ -127,7 +123,6 @@ func setPalette(dark bool) {
 		wallpaper = ui.RGB(0x16, 0x15, 0x14)
 		canvas = ui.RGB(0x10, 0x10, 0x12)
 		notice = ui.RGB(0x3A, 0x2E, 0x14)
-		dangerWash = ui.RGB(0x42, 0x1C, 0x1C)
 		tileA, tileB = ui.RGB(0x2C, 0x2C, 0x30), ui.RGB(0x34, 0x34, 0x39)
 		tileError = ui.RGB(0x5A, 0x24, 0x24)
 		kioskPanel = ui.RGB(0x2A, 0x2A, 0x30)
@@ -143,7 +138,6 @@ func setPalette(dark bool) {
 	wallpaper = ui.RGB(0xE7, 0xE4, 0xDF)
 	canvas = ui.RGB(0xE9, 0xE9, 0xEE)
 	notice = ui.RGB(0xFF, 0xF6, 0xE0)
-	dangerWash = ui.RGB(0xFD, 0xEC, 0xEC)
 	tileA, tileB = ui.RGB(0xE3, 0xE3, 0xE8), ui.RGB(0xDA, 0xDA, 0xE0)
 	tileError = ui.RGB(0xF3, 0xC6, 0xC6)
 	kioskPanel = ui.RGB(0x16, 0x16, 0x1A)
@@ -243,77 +237,47 @@ func section(header string, rows ...gift.View) gift.View {
 	return ui.VStack(items...).Gap(6)
 }
 
+// Die Knöpfe sind die Varianten von gift (ui.ButtonVariant): Kapseln,
+// deren Höhe allein von ihrer Größe (ui.ControlSize) abhängt, nicht davon,
+// wie sehr sie hervortreten. Ein Abbrechen neben einem Löschen ist so immer
+// gleich hoch.
+
 // primary ist die Hauptaktion eines Bildschirms.
 func primary(label string, action func()) ui.ButtonView {
-	return filled(label, ui.ColorAccent, ui.ColorOnAccent, action)
+	return ui.Button(ui.Text(label), action).Variant(ui.ButtonProminent)
 }
 
-// filled ist ein flächiger Knopf in beliebiger Farbe.
-// capsule ist der Radius einer Kapsel der Höhe h: Knöpfe sind seit iOS 26
-// vollständig abgerundet.
-func capsule(h float32) float32 { return h / 2 }
-
-// filled ist ein hervorgehobener Knopf wie .glassProminent unter iOS 26:
-// Die Farbe ist kein flacher Anstrich, sondern hat Tiefe – oben ein wenig
-// heller, unten die volle Farbe, darunter ein farbiger, weicher Schatten.
-// Gedrückt hebt er sich, leuchtet von innen und wird heller.
+// filled ist ein hervorgehobener Knopf in einer anderen Farbe als dem
+// Akzent, die Schrift in fg.
 func filled(label string, face, fg ui.Color, action func()) ui.ButtonView {
-	r := capsule(pick(prominentHeight, controlHeight))
-	top, bottom := lighten(face, 0.2), face
-	return ui.Button(ui.Text(label).FontSize(sizeBody).Font(boldFont).Foreground(fg), action).
-		Style(ui.ButtonStyle{Background: top, BackgroundTo: bottom, Border: noBorder, CornerRadius: r}).
-		HoverStyle(ui.ButtonStyle{Background: top, BackgroundTo: bottom, Border: noBorder, CornerRadius: r}).
-		PressedStyle(ui.ButtonStyle{Background: lighten(face, 0.32), BackgroundTo: lighten(face, 0.12), Border: noBorder, CornerRadius: r}).
-		DisabledStyle(ui.ButtonStyle{Background: ui.Fade(face, 0.35), CornerRadius: r}).
-		Shadow(ui.Shadow{Blur: 18, OffsetY: 6, Color: ui.Fade(face, 0.32)}).
-		Lift(true).
-		MinHeight(pick(prominentHeight, controlHeight)).
-		PaddingInsets(geom.Insets{Left: pick(22, 16), Right: pick(22, 16)})
+	return ui.Button(ui.Text(label).Foreground(fg), action).Variant(ui.ButtonProminent).Tint(face)
 }
 
-// secondary ist eine Nebenaktion auf heller Fläche.
+// secondary ist eine Nebenaktion: eine Kapsel in einem Hauch des Akzents.
 func secondary(label string, action func()) ui.ButtonView {
-	face := ui.Fade(ui.ColorAccent, 0.12)
-	r := capsule(controlHeight)
-	return ui.Button(ui.Text(label).FontSize(sizeBody).Font(boldFont).Foreground(ui.ColorAccent), action).
-		Style(ui.ButtonStyle{Background: face, Border: noBorder, CornerRadius: r}).
-		HoverStyle(ui.ButtonStyle{Background: face, Border: noBorder, CornerRadius: r}).
-		PressedStyle(ui.ButtonStyle{Background: ui.Fade(ui.ColorAccent, 0.25), CornerRadius: r}).
-		Lift(true).
-		MinHeight(controlHeight).
-		PaddingInsets(geom.Insets{Left: pick(18, 14), Right: pick(18, 14)})
+	return tinted(label, ui.ColorAccent, action)
+}
+
+// tinted ist eine Nebenaktion in einem Hauch von tint, die Schrift in tint.
+func tinted(label string, tint ui.Color, action func()) ui.ButtonView {
+	return ui.Button(ui.Text(label), action).Variant(ui.ButtonTinted).Tint(tint)
 }
 
 // link ist ein Knopf, der nur aus Text besteht.
 func link(label string, action func()) ui.ButtonView {
-	clear := ui.ButtonStyle{Background: ui.ColorClear, Border: noBorder}
-	return ui.Button(ui.Text(label).FontSize(sizeBody).Foreground(ui.ColorAccent), action).
-		Style(clear).HoverStyle(clear).
-		PressedStyle(ui.ButtonStyle{Background: ui.Fade(ui.ColorAccent, 0.1), CornerRadius: 10}).
-		MinHeight(controlHeight)
+	return ui.Button(ui.Text(label), action).Variant(ui.ButtonPlain)
 }
 
-// iconButton ist ein quadratischer Knopf mit Symbol.
+// iconButton ist ein runder Knopf mit Symbol in einem Hauch seiner Farbe.
 func iconButton(sym ui.Symbol, label string, fg ui.Color, action func()) ui.ButtonView {
-	face := ui.ButtonStyle{Background: ui.Fade(ui.ColorLabel, 0.05), Border: noBorder, CornerRadius: controlHeight / 2}
-	return ui.Button(ui.Icon(sym).Size(22).Foreground(fg), action).
-		Style(face).HoverStyle(face).
-		PressedStyle(ui.ButtonStyle{Background: ui.Fade(ui.ColorLabel, 0.15), CornerRadius: controlHeight / 2}).
-		Frame(controlHeight, controlHeight).
-		Label(label)
+	return ui.Button(ui.Icon(sym), action).Variant(ui.ButtonTinted).Tint(fg).
+		Frame(controlHeight, controlHeight).Padding(0).Label(label)
 }
 
 // noBorder schaltet die Haarlinie ab, die das Thema um Knöpfe zeichnet. Eine
 // Linie ohne Breite gälte als "nicht gesetzt"; eine durchsichtige ist
 // ausdrücklich keine.
 var noBorder = ui.Border{Width: 1, Color: ui.ColorClear}
-
-// lighten mischt k Anteile Weiß in c. Farben sind vormultipliziert, und für
-// eine deckende Farbe ist das dasselbe wie im Klartext.
-func lighten(c ui.Color, k float32) ui.Color {
-	r := ui.ResolveColor(c)
-	return ui.Color{R: r.R + (r.A-r.R)*k, G: r.G + (r.A-r.G)*k, B: r.B + (r.A-r.B)*k, A: r.A}
-}
 
 // field ist ein Textfeld wie unter iOS 26: eine zart gefüllte, abgerundete
 // Fläche ohne Rahmen und ohne Fokusring – wo geschrieben wird, zeigt der
@@ -357,11 +321,11 @@ func humane(err error) string {
 	switch {
 	case strings.Contains(msg, "executable file not found"):
 		slog.Warn("tool missing", "err", err)
-		return "Auf diesem Gerät nicht verfügbar."
+		return tr(txtHumaneUnavailable)
 	case strings.Contains(msg, "exit status") || strings.Contains(msg, "exec:"):
 		slog.Warn("tool failed", "err", err)
-		return "Das hat nicht geklappt. Einzelheiten stehen im Protokoll."
+		return tr(txtHumaneFailed)
 	default:
-		return msg
+		return localerr.Text(err, ui.Texts())
 	}
 }

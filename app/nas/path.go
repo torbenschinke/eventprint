@@ -1,10 +1,14 @@
 package nas
 
 import (
-	"fmt"
 	"io/fs"
 	"path"
+	"strconv"
 	"strings"
+
+	"github.com/worldiety/i18n"
+
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // cleanPath prüft einen Pfad relativ zur Freigabe. Die Wurzel ist ".".
@@ -18,12 +22,12 @@ func cleanPath(p string) (string, error) {
 	}
 
 	if !fs.ValidPath(p) {
-		return "", fmt.Errorf("ungültiger Pfad %q", p)
+		return "", localerr.New(msgInvalidPath, i18n.String("path", strconv.Quote(p)))
 	}
 
 	for _, seg := range strings.Split(p, "/") {
 		if hidden(seg) {
-			return "", fmt.Errorf("ungültiger Pfad %q", p)
+			return "", localerr.New(msgInvalidPath, i18n.String("path", strconv.Quote(p)))
 		}
 	}
 

@@ -3,11 +3,13 @@ package usb
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 
+	"github.com/worldiety/i18n"
 	"go.wdy.de/nago/application/permission"
+
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // Eject hängt einen Stick aus und schaltet ihn ab, damit er gefahrlos
@@ -22,9 +24,11 @@ type BusyError struct {
 	Path string
 }
 
-func (e BusyError) Error() string {
-	return "der USB-Stick wird gerade noch benutzt; bitte einen Moment warten und dann erneut auswerfen, erst danach abziehen"
-}
+func (e BusyError) Error() string { return e.Unwrap().Error() }
+
+// Unwrap liefert den Satz als übersetzbaren Fehler. So findet localerr.Text
+// ihn und zeigt ihn in der Sprache des Geräts.
+func (e BusyError) Unwrap() error { return localerr.New(msgBusy) }
 
 // NewEject bindet das Auswerfen an udisksctl.
 //
@@ -66,7 +70,7 @@ func NewEject(runner Runner) Eject {
 					// Export oder eine Vorschau.
 					return BusyError{Path: d.Path}
 				default:
-					return fmt.Errorf("der USB-Stick %s lässt sich nicht aushängen: %w", d.Title(), err)
+					return localerr.Wrap(err, msgUnmountFailed, i18n.String("name", d.Title()))
 				}
 			}
 		}

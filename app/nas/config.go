@@ -3,6 +3,8 @@ package nas
 import (
 	"net"
 	"strings"
+
+	"github.com/worldiety/i18n"
 )
 
 // Config sind die Zugangsdaten eines NAS.
@@ -52,13 +54,19 @@ func (c Config) Normalized() Config {
 	return c
 }
 
-// Title beschreibt die Freigabe für die Oberfläche.
+// Title beschreibt die Freigabe für die Oberfläche, auf Deutsch. Die
+// Oberfläche zeigt sie mit [Config.TitleIn] in ihrer Sprache.
 func (c Config) Title() string {
+	return c.TitleIn(german())
+}
+
+// TitleIn ist [Config.Title] in der Sprache von b.
+func (c Config) TitleIn(b *i18n.Bundle) string {
 	if c.Share == "" {
 		return c.Host
 	}
 
-	return c.Share + " auf " + c.Host
+	return txtShareOnHost.Get(b, i18n.String("share", c.Share), i18n.String("host", c.Host))
 }
 
 // address ist das Ziel der TCP-Verbindung. SMB spricht seit Windows 2000

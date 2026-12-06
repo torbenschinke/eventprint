@@ -2,7 +2,6 @@ package uidevice
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -10,6 +9,7 @@ import (
 	"github.com/worldiety/gift/geom"
 	"github.com/worldiety/gift/icon/outline"
 	"github.com/worldiety/gift/ui"
+	"github.com/worldiety/i18n"
 
 	"github.com/torbenschinke/eventprint/app/device"
 	"github.com/torbenschinke/eventprint/app/photo"
@@ -77,7 +77,7 @@ func (a *App) kioskStartSheet(ctx *gift.Context, st *states) gift.View {
 	s, _ := a.dev.Device.LoadSettings(a.dev.Subject())
 	name := s.EventTitle
 	if name == "" {
-		name = "Fotobox"
+		name = tr(txtKioskDefaultTitle)
 	}
 
 	rows := []gift.View{}
@@ -92,31 +92,31 @@ func (a *App) kioskStartSheet(ctx *gift.Context, st *states) gift.View {
 
 		rows = append(rows, ui.HStack(
 			ui.Icon(sym).Size(pick(26, 22)).Foreground(color),
-			ui.VStack(title(c.Title, pick(sizeBody, sizeSubhead)), muted(c.Detail, sizeFootnote).MaxLines(2)).Gap(2).Flex(1),
+			ui.VStack(title(c.TitleIn(ui.Texts()), pick(sizeBody, sizeSubhead)), muted(c.DetailIn(ui.Texts()), sizeFootnote).MaxLines(2)).Gap(2).Flex(1),
 		).Gap(12).Align(geom.Center).PaddingInsets(geom.Insets{Left: 14, Right: 14, Top: pick(8, 5), Bottom: pick(8, 5)}))
 	}
 
 	if !res.Loaded() {
-		rows = append(rows, muted("Prüfe Drucker, Papier, Upload und Kamera …", sizeSubhead).Padding(14))
+		rows = append(rows, muted(tr(txtKioskChecking), sizeSubhead).Padding(14))
 	}
 
-	label := "Kiosk starten"
+	label := tr(txtKioskStart)
 	if res.Value().Blocking() {
-		label = "Trotzdem starten"
+		label = tr(txtKioskStartAnyway)
 	}
 
 	return sheetCard(600,
 		ui.HStack(
 			xgift.IconTile(outline.WandMagicSparkles, pink, pick(52, 40)),
-			ui.VStack(title("Kiosk starten?", pick(sizeTitle2, sizeTitle3)), body(name, sizeSubhead)).Gap(2),
+			ui.VStack(title(tr(txtKioskStartTitle), pick(sizeTitle2, sizeTitle3)), body(name, sizeSubhead)).Gap(2),
 		).Gap(14).Align(geom.Center),
 		ui.VStack(rows...).Background(ui.ColorBackground).CornerRadius(14),
 		ui.HStack(
 			ui.Icon(outline.InfoCircle).Size(22).Foreground(orange),
-			body("Der Kiosk bleibt aktiv, bis du ihn im Kontrollzentrum mit der Betreuer-PIN beendest oder die Box neu startet. Mediathek und Einstellungen sind bis dahin verborgen.", sizeSubhead).MaxLines(4).Flex(1),
+			body(tr(txtKioskStartNotice), sizeSubhead).MaxLines(4).Flex(1),
 		).Gap(12).Padding(14).Background(notice).CornerRadius(14),
 		ui.HStack(
-			secondary("Abbrechen", func() { a.dismissSheet() }),
+			secondary(tr(txtCancel), func() { a.dismissSheet() }).Flex(1),
 			primary(label, func() {
 				if _, err := a.dev.Device.StartKiosk(a.dev.Subject(), device.StartKioskCmd{Title: name}); a.fail(err) {
 					return
@@ -132,11 +132,11 @@ func (a *App) kioskStartSheet(ctx *gift.Context, st *states) gift.View {
 // verleihen.
 func (a *App) deleteAllSheet(st *states) gift.View {
 	return sheetCard(480,
-		title("Alle Bilder löschen?", sizeTitle2),
-		body("Alle Fotos mit ihren Originalen, die Vorschaubilder und die abgeschlossenen Druckaufträge werden von der Box entfernt. WLAN, Upload-Dienst, Drucker und Kiosk bleiben eingestellt. Das lässt sich nicht rückgängig machen.", sizeBody).MaxLines(5),
+		title(tr(txtDeleteAllTitle), sizeTitle2),
+		body(tr(txtDeleteAllBody), sizeBody).MaxLines(5),
 		ui.HStack(
-			secondary("Abbrechen", func() { a.dismissSheet() }),
-			filled("Alle löschen", red, white, func() {
+			secondary(tr(txtCancel), func() { a.dismissSheet() }).Flex(1),
+			filled(tr(txtDeleteAll), red, white, func() {
 				n, err := a.dev.DeleteAllPictures(a.dev.Subject())
 				if a.fail(err) {
 					return
@@ -145,7 +145,7 @@ func (a *App) deleteAllSheet(st *states) gift.View {
 				a.clearSelection()
 				a.photosChanged()
 				a.dismissSheet()
-				a.show(fmt.Sprintf("%d %s gelöscht.", n, plural(n, "Foto", "Fotos")))
+				a.show(trn(txtNPhotosDeleted, n))
 			}).Key("delete-all.confirm").Flex(1),
 		).Gap(12),
 	)
@@ -156,11 +156,11 @@ func (a *App) deleteSheet(st *states) gift.View {
 	n := len(a.selected)
 
 	return sheetCard(480,
-		title(fmt.Sprintf("%d %s löschen?", n, plural(n, "Foto", "Fotos")), sizeTitle2),
-		body("Die Originale werden von der Box entfernt. Das lässt sich nicht rückgängig machen.", sizeBody).MaxLines(3),
+		title(trn(txtDeleteNPhotos, n), sizeTitle2),
+		body(tr(txtDeleteBody), sizeBody).MaxLines(3),
 		ui.HStack(
-			secondary("Abbrechen", func() { a.dismissSheet() }),
-			filled("Löschen", red, white, func() {
+			secondary(tr(txtCancel), func() { a.dismissSheet() }).Flex(1),
+			filled(tr(txtDelete), red, white, func() {
 				if a.fail(a.dev.Photos.Delete(a.dev.Subject(), a.selected...)) {
 					return
 				}
@@ -193,7 +193,9 @@ func (a *App) exportSheet(ctx *gift.Context, st *states) gift.View {
 		stamp = tick
 	}
 
-	res.LoadKeyed(stamp, func() (exportPlan, error) { return a.planExport() })
+	// Die Namen der Ordner stehen in der Sprache, die das Gerät jetzt spricht.
+	all, selection := tr(txtExportFolderAll), tr(txtExportFolderSelection)
+	res.LoadKeyed(stamp, func() (exportPlan, error) { return a.planExport(all, selection) })
 	plan := res.Value()
 
 	var status gift.View
@@ -207,28 +209,30 @@ func (a *App) exportSheet(ctx *gift.Context, st *states) gift.View {
 	case len(plan.drives) == 0:
 		status = ui.HStack(
 			ui.Icon(outline.ArchiveArrowDown).Size(28).Foreground(ui.ColorSecondaryLabel),
-			body("Bitte einen USB-Stick einstecken. Er wird von selbst erkannt.", sizeBody).MaxLines(2).Flex(1),
+			body(tr(txtExportPlugIn), sizeBody).MaxLines(2).Flex(1),
 		).Gap(12).Align(geom.Center)
 	default:
 		d := plan.drives[0]
 		status = ui.HStack(
 			ui.Icon(outline.ArchiveArrowDown).Size(28).Foreground(green),
-			ui.VStack(title(d.Title(), sizeBody), muted(d.SizeText()+" · "+d.FSType, sizeFootnote)).Gap(2).Flex(1),
+			ui.VStack(title(d.TitleIn(ui.Texts()), sizeBody), muted(d.SizeTextIn(ui.Texts())+" · "+d.FSType, sizeFootnote)).Gap(2).Flex(1),
 		).Gap(12).Align(geom.Center)
 	}
 
-	actions := []gift.View{secondary("Schließen", func() { a.dismissSheet() })}
+	actions := []gift.View{secondary(tr(txtClose), func() { a.dismissSheet() }).Flex(1)}
 	if len(plan.drives) > 0 && report.Get() == "" {
-		actions = append(actions, primary(fmt.Sprintf("%d %s kopieren", len(plan.files), plural(len(plan.files), "Foto", "Fotos")), func() {
+		actions = append(actions, primary(trn(txtExportCopyN, len(plan.files)), func() {
 			busy.Set(true)
-			progress.Set("Kopiere …")
+			progress.Set(tr(txtExportCopying))
 			drive := plan.drives[0].Path
 			go func() {
 				c, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 				defer cancel()
 
 				rep, err := a.dev.USB.Export(a.dev.Subject(), c, usb.ExportCmd{Drive: drive, Folder: plan.folder, Files: plan.files}, func(done, total int) {
-					xgift.Post(func() { progress.Set(fmt.Sprintf("Kopiere %d von %d …", done, total)) })
+					xgift.Post(func() {
+						progress.Set(trv(txtExportProgress, i18n.Int("done", done), i18n.Int("total", total)))
+					})
 				})
 				xgift.Post(func() {
 					busy.Set(false)
@@ -237,33 +241,34 @@ func (a *App) exportSheet(ctx *gift.Context, st *states) gift.View {
 						return
 					}
 
-					report.Set(fmt.Sprintf("%d Fotos kopiert, %d waren schon da. Ordner: %s", rep.Copied, rep.Skipped, plan.folder))
+					report.Set(trn(txtExportReport, rep.Copied, i18n.Int("skipped", rep.Skipped), i18n.String("folder", plan.folder)))
 				})
 			}()
 		}).Disabled(ctx.Read(busy) || len(plan.files) == 0).Flex(1))
 	}
 
 	if report.Get() != "" && len(plan.drives) > 0 {
-		actions = append(actions, primary("Auswerfen", func() {
+		actions = append(actions, primary(tr(txtEject), func() {
 			a.eject(plan.drives[0].Path, func() { a.dismissSheet() })
 		}).Flex(1))
 	}
 
 	return sheetCard(600,
-		title("Auf USB-Stick kopieren", sizeTitle2),
-		muted(fmt.Sprintf("%d %s · Ordner „%s“", len(plan.files), plural(len(plan.files), "Foto", "Fotos"), plan.folder), sizeSubhead).MaxLines(2),
+		title(tr(txtExportTitle), sizeTitle2),
+		muted(trn(txtExportSummary, len(plan.files), i18n.String("folder", plan.folder)), sizeSubhead).MaxLines(2),
 		ui.VStack(status).Padding(16).Background(ui.ColorBackground).CornerRadius(14),
 		ui.HStack(actions...).Gap(12),
 	)
 }
 
-// planExport stellt Dateien und Zielordner zusammen.
-func (a *App) planExport() (exportPlan, error) {
+// planExport stellt Dateien und Zielordner zusammen. all und selection sind
+// die Namen der Ordner für alle Fotos und für eine Auswahl, hinter dem Datum.
+func (a *App) planExport(all, selection string) (exportPlan, error) {
 	subject := a.dev.Subject()
 	var plan exportPlan
 
 	var ids []photo.ID
-	name := "Auswahl"
+	name := selection
 	switch {
 	case a.exportEvent != "":
 		list, err := a.dev.Photos.FindAll(subject, photo.Query{Scope: photo.ScopeEvent, Event: a.exportEvent})
@@ -291,10 +296,10 @@ func (a *App) planExport() (exportPlan, error) {
 			ids = append(ids, p.ID)
 		}
 
-		name = time.Now().Format("2006-01-02") + " Alle Fotos"
+		name = time.Now().Format("2006-01-02") + " " + all
 	default:
 		ids = append(ids, a.selected...)
-		name = time.Now().Format("2006-01-02 15-04") + " Auswahl"
+		name = time.Now().Format("2006-01-02 15-04") + " " + selection
 	}
 
 	locs, err := a.dev.Photos.Locate(subject, ids...)

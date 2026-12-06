@@ -5,9 +5,8 @@ import (
 	"sync"
 	"time"
 
-	"go.wdy.de/nago/pkg/std"
-
 	"github.com/torbenschinke/eventprint/app/photo"
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // UseCases bündelt alle Anwendungsfälle rund um das Drucken.
@@ -70,11 +69,10 @@ func enqueue(ctx context.Context, queue chan<- JobID, id JobID) error {
 		return nil
 
 	case <-ctx.Done():
-		return std.NewLocalizedError("Fotobox wird beendet", "Der Druckauftrag wurde nicht mehr angenommen.")
+		return localerr.New(msgShuttingDown)
 
 	case <-timer.C:
-		return std.NewLocalizedError("Warteschlange voll",
-			"Der Drucker kommt nicht hinterher. Bitte prüfe den Druckstatus, bevor weitere Aufträge gestartet werden.")
+		return localerr.New(msgQueueFull)
 	}
 }
 

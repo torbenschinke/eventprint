@@ -275,7 +275,7 @@ func (p CUPSPrinter) Await(ctx context.Context, jobID string) Outcome {
 			Done:    true,
 			Success: false,
 			Reason:  "unknown",
-			Message: "lp hat keine Auftragskennung gemeldet, der Verbleib des Auftrags ist unbekannt.",
+			Message: jobNoID.Get(german()),
 		}
 	}
 

@@ -3,13 +3,14 @@ package device
 import (
 	"bytes"
 	"crypto/rand"
-	"errors"
-	"fmt"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/worldiety/i18n"
 	"golang.org/x/crypto/argon2"
+
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // PinLength ist die Länge der Betreuer-PIN.
@@ -54,7 +55,7 @@ func HashPin(pin string) (PinHash, error) {
 
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {
-		return PinHash{}, fmt.Errorf("PIN kann nicht abgeleitet werden: %w", err)
+		return PinHash{}, localerr.Wrap(err, msgPinDerive)
 	}
 
 	return PinHash{Salt: salt, Hash: derive(pin, salt)}, nil
@@ -70,35 +71,39 @@ func derive(pin string, salt []byte) []byte {
 // ValidPin prüft die Form einer neuen PIN.
 func ValidPin(pin string) error {
 	if len(pin) != PinLength {
-		return fmt.Errorf("die PIN muss %d Stellen haben", PinLength)
+		return localerr.New(msgPinLength, i18n.Int("n", PinLength))
 	}
 
 	for _, r := range pin {
 		if r < '0' || r > '9' {
-			return errors.New("die PIN darf nur Ziffern enthalten")
+			return localerr.New(msgPinDigits)
 		}
 	}
 
 	if strings.Count(pin, pin[:1]) == len(pin) {
-		return errors.New("die PIN darf nicht aus einer einzigen Ziffer bestehen")
+		return localerr.New(msgPinSameDigit)
 	}
 
 	return nil
 }
 
 // ErrPinWrong meldet eine falsche PIN.
-var ErrPinWrong = errors.New("falsche PIN")
+var ErrPinWrong = localerr.New(msgPinWrong)
 
 // ErrNoPin meldet, dass keine PIN festgelegt ist.
-var ErrNoPin = errors.New("es ist keine PIN festgelegt")
+var ErrNoPin = localerr.New(msgNoPin)
 
 // PinLockedError meldet die Sperre nach Fehlversuchen.
 type PinLockedError struct {
 	Retry time.Duration
 }
 
-func (e PinLockedError) Error() string {
-	return fmt.Sprintf("zu viele Fehlversuche, noch %s gesperrt", e.Retry.Round(time.Second))
+func (e PinLockedError) Error() string { return e.Unwrap().Error() }
+
+// Unwrap liefert den Satz als übersetzbaren Fehler. So findet localerr.Text
+// ihn und zeigt ihn in der Sprache des Geräts.
+func (e PinLockedError) Unwrap() error {
+	return localerr.New(msgPinLocked, i18n.String("retry", e.Retry.Round(time.Second).String()))
 }
 
 // Lock verwaltet die Freischaltung der Betreuung und bremst das Raten aus.

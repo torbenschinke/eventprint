@@ -2,7 +2,6 @@ package printing
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -11,6 +10,7 @@ import (
 	"go.wdy.de/nago/application/permission"
 
 	"github.com/torbenschinke/eventprint/app/photo"
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // PrintCmd beschreibt einen Druck aus dem Druck-Studio.
@@ -56,7 +56,7 @@ func NewPrint(ctx context.Context, mutex *sync.Mutex, repo Repository, printer P
 // enqueueBatch zerlegt einen Druckvorgang in Blätter und reiht sie ein.
 func enqueueBatch(ctx context.Context, mutex *sync.Mutex, repo Repository, printer Printer, queue chan<- JobID, cmd PrintCmd) (Batch, error) {
 	if len(cmd.Photos) == 0 {
-		return Batch{}, errors.New("es ist kein Foto ausgewählt")
+		return Batch{}, localerr.New(msgNoPhoto)
 	}
 
 	layout := cmd.Layout.Normalized()

@@ -2,7 +2,6 @@ package uidevice
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -12,12 +11,14 @@ import (
 	"github.com/worldiety/gift/icon/outline"
 	"github.com/worldiety/gift/kiosk"
 	"github.com/worldiety/gift/ui"
+	"github.com/worldiety/i18n"
 
 	"github.com/torbenschinke/eventprint/app/device"
 	"github.com/torbenschinke/eventprint/app/nas"
 	"github.com/torbenschinke/eventprint/app/photo"
 	"github.com/torbenschinke/eventprint/app/printing"
 	"github.com/torbenschinke/eventprint/app/relay"
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 	"github.com/torbenschinke/eventprint/pkg/xgift"
 )
 
@@ -58,7 +59,7 @@ func (a *App) printerSettings(ctx *gift.Context, st *states, s device.Settings, 
 		return a.dev.Queues.List(c)
 	})
 
-	chips := []gift.View{xgift.Chip("Testbetrieb", s.Printer.Queue == "", sizeSubhead, blue, func() {
+	chips := []gift.View{xgift.Chip(tr(txtSetTestMode), s.Printer.Queue == "", sizeSubhead, blue, func() {
 		save(func(s *device.Settings) { s.Printer.Queue = "" })
 	})}
 
@@ -79,13 +80,13 @@ func (a *App) printerSettings(ctx *gift.Context, st *states, s device.Settings, 
 	}
 
 	return ui.VStack(
-		section("WARTESCHLANGE",
+		section(tr(txtSetQueue),
 			ui.HScroll(chips...).Gap(8).PaddingInsets(geom.Insets{Left: 16, Right: 16, Top: 8, Bottom: 8}),
 		),
-		muted("Im Testbetrieb laufen Aufträge durch, ohne dass etwas gedruckt wird.", sizeFootnote).PaddingInsets(geom.Insets{Left: 16}),
-		section("DRUCK",
-			ui.Row("Geschwindigkeit").Subtitle("Langsam färbt kräftiger").Accessory(
-				ui.SegmentedControl(speed, []string{"Langsam", "Normal"}, func(i int) {
+		muted(tr(txtSetTestModeFooter), sizeFootnote).PaddingInsets(geom.Insets{Left: 16}),
+		section(tr(txtSetPrint),
+			ui.Row(tr(txtSetSpeed)).Subtitle(tr(txtSetSpeedHint)).Accessory(
+				ui.SegmentedControl(speed, []string{tr(txtSetSpeedSlow), tr(txtSetSpeedNormal)}, func(i int) {
 					save(func(s *device.Settings) {
 						s.Printer.PrintSpeed = printing.SpeedLow
 						if i == 1 {
@@ -93,22 +94,22 @@ func (a *App) printerSettings(ctx *gift.Context, st *states, s device.Settings, 
 						}
 					})
 				}).Capsule(true).FontSize(sizeSubhead).Frame(220, controlHeight)),
-			ui.Row("Ausschnitt auf Gesichter").Subtitle("Vorgabe für neue Druckvorgänge").Accessory(
+			ui.Row(tr(txtSetFaceCrop)).Subtitle(tr(txtSetFaceHint)).Accessory(
 				ui.Toggle(s.FaceCrop, func(v bool) { save(func(s *device.Settings) { s.FaceCrop = v }) })),
 		),
-		section("PAPIER",
-			ui.Row("Vorrat").Value(fmt.Sprintf("%d von %d Blatt", s.PaperLeft, s.PaperCapacity)),
-			ui.Row("Blatt je Set").Accessory(xgift.Stepper(s.PaperCapacity, 10, 200, sizeBody, func(v int) {
+		section(tr(txtSetPaper),
+			ui.Row(tr(txtSetPaperLeft)).Value(trv(txtSetPaperOf, i18n.Int("left", s.PaperLeft), i18n.Int("capacity", s.PaperCapacity))),
+			ui.Row(tr(txtSetPaperPerSet)).Accessory(xgift.Stepper(s.PaperCapacity, 10, 200, sizeBody, func(v int) {
 				save(func(s *device.Settings) { s.PaperCapacity = v })
 			})),
-			ui.Row("Neues Set eingelegt").Chevron(outline.AngleRight).OnTap(func() {
+			ui.Row(tr(txtSetPaperRefill)).Chevron(outline.AngleRight).OnTap(func() {
 				if _, err := a.dev.Device.RefillPaper(a.dev.Subject()); !a.fail(err) {
 					save(func(*device.Settings) {})
-					a.show("Papiervorrat zurückgesetzt.")
+					a.show(tr(txtSetPaperReset))
 				}
 			}),
 		),
-		secondary("Druckaufträge ansehen", func() { a.open(appJobs) }),
+		secondary(tr(txtSetViewJobs), func() { a.open(appJobs) }),
 	).Gap(18)
 }
 
@@ -132,7 +133,7 @@ func (a *App) uploadSettings(ctx *gift.Context, st *states, s device.Settings, s
 	addr := xgift.UseResource[relay.Address](ctx, "addr")
 	addr.LoadKeyed(tick/2, func() (relay.Address, error) { return a.dev.Relay.UploadAddress(a.dev.Subject(), true) })
 
-	var qr gift.View = muted(orDash(addr.Value().Problem), sizeSubhead).MaxLines(3)
+	var qr gift.View = muted(orDash(addr.Value().ProblemIn(ui.Texts())), sizeSubhead).MaxLines(3)
 	if link := addr.Value().URL; link != "" {
 		qr = ui.HStack(xgift.QRCode(link, pick(140, 110)), muted(link, sizeFootnote).MaxLines(4).Flex(1)).Gap(16).Align(geom.Center)
 	}
@@ -176,15 +177,15 @@ func (a *App) uploadSettings(ctx *gift.Context, st *states, s device.Settings, s
 				case relay.PairingPaired:
 					pending.Set(relay.Pairing{})
 					save(func(*device.Settings) {})
-					a.show("Verbunden mit " + p.Mail + ". Gäste können jetzt Fotos senden.")
+					a.show(trv(txtSetPaired, i18n.String("mail", p.Mail)))
 				case relay.PairingExpired:
 					pending.Set(relay.Pairing{})
-					a.show("Der Code ist abgelaufen. Fordere einen neuen an.")
+					a.show(tr(txtSetCodeExpired))
 				case relay.PairingLocked:
 					pending.Set(relay.Pairing{})
-					a.show("Zu viele falsche Versuche. Fordere einen neuen Code an.")
+					a.show(tr(txtSetCodeLocked))
 				default:
-					a.show("Der Code stimmt nicht. Bitte noch einmal.")
+					a.show(tr(txtSetCodeWrong))
 				}
 			})
 		}()
@@ -198,48 +199,48 @@ func (a *App) uploadSettings(ctx *gift.Context, st *states, s device.Settings, s
 	switch p := pending.Get(); {
 	case p.ID != "":
 		account = []gift.View{
-			body("Wir haben einen Code an "+p.Mail+" geschickt – falls es dazu ein Konto gibt. Er gilt 30 Minuten.", sizeSubhead).MaxLines(3),
+			body(trv(txtSetCodeSent, i18n.String("mail", p.Mail)), sizeSubhead).MaxLines(3),
 			ui.HStack(fill(), xgift.PinPad(6, ctx.Read(code), pick(64, 50), code.Set, confirm), fill()),
 			ui.HStack(
-				link("Andere Adresse", func() { pending.Set(relay.Pairing{}) }),
+				link(tr(txtSetOtherAddress), func() { pending.Set(relay.Pairing{}) }),
 				fill(),
-				link("Neuen Code anfordern", request),
+				link(tr(txtSetNewCode), request),
 			).Align(geom.Center),
 		}
 		if busy.Get() {
-			account = append(account, muted("Einen Moment …", sizeSubhead))
+			account = append(account, muted(tr(txtSetOneMoment), sizeSubhead))
 		}
 	default:
-		status := "Nicht verbunden"
+		status := tr(txtSetNotConnected)
 		switch {
 		case s.RelayToken != "" && s.RelayAccount != "":
-			status = "Verbunden mit " + s.RelayAccount
+			status = trv(txtSetConnectedTo, i18n.String("account", s.RelayAccount))
 		case s.RelayToken != "":
-			status = "Verbunden mit einem von Hand eingetragenen Token"
+			status = tr(txtSetConnectedToken)
 		}
 
-		label := "Code per Mail anfordern"
+		label := tr(txtSetRequestCode)
 		if s.RelayToken != "" {
-			label = "Mit anderem Konto koppeln"
+			label = tr(txtSetPairOther)
 		}
 
 		if busy.Get() {
-			label = "Wird angefordert …"
+			label = tr(txtSetRequesting)
 		}
 
 		account = []gift.View{
-			section("KONTO",
+			section(tr(txtSetAccount),
 				ui.Row(status),
-				ui.Row("Mailadresse").Accessory(field(mailEd, "du@example.de")),
+				ui.Row(tr(txtSetMail)).Accessory(field(mailEd, tr(txtSetMailHint))),
 			),
-			muted("Trage die Adresse deines Kontos beim Upload-Dienst ein. Du bekommst einen sechsstelligen Code per Mail und tippst ihn hier ein – die Box holt sich ihren Zugang dann selbst.", sizeFootnote).MaxLines(4).PaddingInsets(geom.Insets{Left: 16}),
+			muted(tr(txtSetAccountFooter), sizeFootnote).MaxLines(4).PaddingInsets(geom.Insets{Left: 16}),
 			primary(label, request).Disabled(busy.Get()),
 		}
 	}
 
 	rows := []gift.View{
-		section("ZUSTAND", ui.Row("").Accessory(qr)),
-		section("UPLOAD-DIENST", ui.Row("Adresse").Accessory(field(urlEd, "https://upload.example.de"))),
+		section(tr(txtSetStatus), ui.Row("").Accessory(qr)),
+		section(tr(txtSetUploadService), ui.Row(tr(txtSetUploadURL)).Accessory(field(urlEd, "https://upload.example.de"))),
 	}
 	rows = append(rows, account...)
 
@@ -247,16 +248,16 @@ func (a *App) uploadSettings(ctx *gift.Context, st *states, s device.Settings, s
 	// wenn ein Administrator ein Token vorbereitet hat.
 	if ctx.Read(manual) {
 		rows = append(rows,
-			section("TOKEN VON HAND", ui.Row("Token").Accessory(field(tokenEd, "Zugangstoken"))),
-			primary("Token speichern", func() {
+			section(tr(txtSetManualToken), ui.Row(tr(txtSetToken)).Accessory(field(tokenEd, tr(txtSetTokenHint)))),
+			primary(tr(txtSetSaveToken), func() {
 				url, token := strings.TrimSpace(urlEd.Text()), strings.TrimSpace(tokenEd.Text())
 				save(func(s *device.Settings) { s.RelayURL, s.RelayToken, s.RelayAccount = url, token, "" })
 				tokenEd.SetText("")
-				a.show("Gespeichert. Die Verbindung wird neu aufgebaut.")
+				a.show(tr(txtSetTokenSaved))
 			}),
 		)
 	} else {
-		rows = append(rows, link("Token von Hand eintragen", func() { manual.Set(true) }))
+		rows = append(rows, link(tr(txtSetEnterToken), func() { manual.Set(true) }))
 	}
 
 	return ui.VStack(rows...).Gap(pick(18, 12))
@@ -265,10 +266,10 @@ func (a *App) uploadSettings(ctx *gift.Context, st *states, s device.Settings, s
 // --- Konten & Quellen -------------------------------------------------------
 
 func (a *App) sourceSettings(ctx *gift.Context, st *states, s device.Settings, save func(func(*device.Settings))) gift.View {
-	camera := "abgeschaltet"
+	camera := tr(txtSetCameraOff)
 	if a.dev.Camera != nil {
 		cs := a.dev.Camera.Status()
-		camera = "keine Kamera"
+		camera = tr(txtSetNoCamera)
 		if cs.Model != "" {
 			camera = cs.Model
 		}
@@ -276,10 +277,10 @@ func (a *App) sourceSettings(ctx *gift.Context, st *states, s device.Settings, s
 
 	return ui.VStack(
 		gift.Component("nas", func(ctx *gift.Context) gift.View { return a.nasSettings(ctx, st, s, save) }),
-		section("WEITERE QUELLEN",
-			ui.Row("Handy-Upload per QR").Subtitle("über den öffentlichen Upload-Dienst").Value("immer an"),
-			ui.Row("USB-Stick").Subtitle("erscheint unter Fotos, sobald eingesteckt").Value("automatisch"),
-			ui.Row("Kamera per USB").Subtitle("Aufnahmen landen im Eingang").Value(camera),
+		section(tr(txtSetMoreSources),
+			ui.Row(tr(txtSetPhoneUpload)).Subtitle(tr(txtSetPhoneHint)).Value(tr(txtSetAlwaysOn)),
+			ui.Row(tr(txtSetUSBStick)).Subtitle(tr(txtSetUSBHint)).Value(tr(txtSetAutomatic)),
+			ui.Row(tr(txtSetUSBCamera)).Subtitle(tr(txtSetUSBCameraHint)).Value(camera),
 		),
 	).Gap(18)
 }
@@ -337,52 +338,54 @@ func (a *App) nasSettings(ctx *gift.Context, st *states, s device.Settings, save
 		passEd.SetText("")
 		searched.Set(false)
 		rev.Set(rev.Get() + 1)
-		a.show("NAS eingerichtet: " + share + " auf " + want.Host)
+		a.show(trv(txtSetNASReady, i18n.String("share", share), i18n.String("host", want.Host)))
 	}
 
 	field := func(ed *ui.TextEditor, placeholder string) gift.View {
 		return rowField(ui.TextField(ed).Placeholder(placeholder).FontSize(sizeBody).Frame(380, controlHeight))
 	}
 
-	passHint := "Kennwort"
+	passHint := tr(txtSetPassword)
 	if cfg.Password != "" {
-		passHint = "gespeichert – leer lassen"
+		passHint = tr(txtSetPassKept)
 	}
 
 	var rows []gift.View
 	if cfg.Configured() {
-		state := "wird geprüft …"
+		state := tr(txtSetChecking)
 		switch {
 		case status.Err() != nil:
-			state = status.Err().Error()
+			state = localerr.Text(status.Err(), ui.Texts())
 		case status.Loaded():
 			l := status.Value()
-			state = fmt.Sprintf("erreichbar · %d Ordner · %d Bilder oben", len(l.Folders), len(l.Images))
+			state = trv(txtSetReachable,
+				i18n.String("folders", trn(txtSetNFolders, len(l.Folders))),
+				i18n.String("images", trn(txtSetNImages, len(l.Images))))
 		}
 
 		rows = append(rows,
-			ui.Row(cfg.Title()).Subtitle(state).Value("✓"),
-			ui.Row("Fotos durchsuchen").Chevron(outline.AngleRight).OnTap(func() { a.openLibrary(photo.ScopeAll, sourceNAS) }),
+			ui.Row(cfg.TitleIn(ui.Texts())).Subtitle(state).Value("✓"),
+			ui.Row(tr(txtSetBrowse)).Chevron(outline.AngleRight).OnTap(func() { a.openLibrary(photo.ScopeAll, sourceNAS) }),
 		)
 	}
 
 	rows = append(rows,
-		ui.Row("Adresse").Accessory(field(hostEd, "diskstation.local oder 192.168.178.20")),
-		ui.Row("Benutzer").Accessory(field(userEd, "Benutzer auf dem NAS")),
-		ui.Row("Kennwort").Accessory(field(passEd, passHint)),
+		ui.Row(tr(txtSetNASAddress)).Accessory(field(hostEd, tr(txtSetNASHostHint))),
+		ui.Row(tr(txtSetNASUser)).Accessory(field(userEd, tr(txtSetNASUserHint))),
+		ui.Row(tr(txtSetPassword)).Accessory(field(passEd, passHint)),
 	)
 
 	var found gift.View = ui.Box().Frame(1, 1)
 	switch {
 	case !ctx.Read(searched):
 	case shares.Loading() || !shares.Loaded():
-		found = muted("Anmelden …", sizeSubhead).PaddingInsets(geom.Insets{Left: 16})
+		found = muted(tr(txtSetSigningIn), sizeSubhead).PaddingInsets(geom.Insets{Left: 16})
 	case shares.Err() != nil:
-		found = body(shares.Err().Error(), sizeSubhead).MaxLines(3).Foreground(red).PaddingInsets(geom.Insets{Left: 16})
+		found = body(localerr.Text(shares.Err(), ui.Texts()), sizeSubhead).MaxLines(3).Foreground(red).PaddingInsets(geom.Insets{Left: 16})
 	case len(shares.Value()) == 0:
-		found = muted("Angemeldet, aber dieser Benutzer sieht keine Freigabe.", sizeSubhead).PaddingInsets(geom.Insets{Left: 16})
+		found = muted(tr(txtSetNoShares), sizeSubhead).PaddingInsets(geom.Insets{Left: 16})
 	default:
-		chips := []gift.View{muted("Freigabe wählen:", sizeSubhead)}
+		chips := []gift.View{muted(tr(txtSetChooseShare), sizeSubhead)}
 		for _, name := range shares.Value() {
 			chips = append(chips, xgift.Chip(name, name == cfg.Share, sizeSubhead, blue, func() { choose(name) }))
 		}
@@ -390,23 +393,23 @@ func (a *App) nasSettings(ctx *gift.Context, st *states, s device.Settings, save
 		found = ui.HScroll(chips...).Gap(8).PaddingInsets(geom.Insets{Left: 16, Right: 16}).MinHeight(controlHeight)
 	}
 
-	actions := []gift.View{primary("Anmelden und Freigaben suchen", search)}
+	actions := []gift.View{primary(tr(txtSetFindShares), search)}
 	if cfg.Host != "" {
-		actions = append(actions, secondary("NAS entfernen", func() {
+		actions = append(actions, secondary(tr(txtSetRemoveNAS), func() {
 			save(func(s *device.Settings) { s.NAS = nas.Config{} })
 			hostEd.SetText("")
 			userEd.SetText("")
 			passEd.SetText("")
 			searched.Set(false)
-			a.show("NAS entfernt. Übernommene Fotos bleiben auf der Box.")
+			a.show(tr(txtSetNASRemoved))
 		}))
 	}
 
 	return ui.VStack(
-		section("NAS IM HEIMNETZ (SMB)", rows...),
+		section(tr(txtSetNASSection), rows...),
 		ui.HStack(actions...).Gap(12),
 		found,
-		muted("Bei einer Synology DiskStation liegen die Fotos meist in der Freigabe „photo“ oder „home“. Am besten legst du einen eigenen Benutzer an, der die Fotos nur lesen darf: Das Kennwort liegt auf der Speicherkarte der Box.", sizeFootnote).MaxLines(4).PaddingInsets(geom.Insets{Left: 16}),
+		muted(tr(txtSetNASFootnote), sizeFootnote).MaxLines(4).PaddingInsets(geom.Insets{Left: 16}),
 	).Gap(14)
 }
 
@@ -425,14 +428,14 @@ func (a *App) kioskSettings(ctx *gift.Context, st *states, s device.Settings, sa
 
 		face := ui.ButtonStyle{Background: parseHex(c, amber), Border: ring, CornerRadius: 20}
 		accents = append(accents, ui.Button(ui.Box().Frame(22, 22), func() { save(func(s *device.Settings) { s.Accent = c }) }).
-			Style(face).HoverStyle(face).PressedStyle(face).Frame(controlHeight, controlHeight).Label("Farbe "+c))
+			Style(face).HoverStyle(face).PressedStyle(face).Frame(controlHeight, controlHeight).Label(trv(txtSetAccentLabel, i18n.String("color", c))))
 	}
 
 	layoutChips := []gift.View{}
 	defaultChips := []gift.View{}
 	for _, t := range printing.Templates() {
 		on := slices.Contains(s.KioskLayouts, t.ID)
-		layoutChips = append(layoutChips, xgift.Chip(t.Name, on, sizeSubhead, blue, func() {
+		layoutChips = append(layoutChips, xgift.Chip(templateName(t), on, sizeSubhead, blue, func() {
 			save(func(s *device.Settings) {
 				if slices.Contains(s.KioskLayouts, t.ID) {
 					if len(s.KioskLayouts) > 1 {
@@ -443,21 +446,21 @@ func (a *App) kioskSettings(ctx *gift.Context, st *states, s device.Settings, sa
 				}
 			})
 		}))
-		defaultChips = append(defaultChips, xgift.Chip(t.Name, s.KioskDefault == t.ID, sizeSubhead, blue, func() {
+		defaultChips = append(defaultChips, xgift.Chip(templateName(t), s.KioskDefault == t.ID, sizeSubhead, blue, func() {
 			save(func(s *device.Settings) { s.KioskDefault = t.ID })
 		}))
 	}
 
-	pinState := "nicht festgelegt"
+	pinState := tr(txtSetPinUnset)
 	if s.Pin.Configured() {
-		pinState = "festgelegt"
+		pinState = tr(txtSetPinIsSet)
 	}
 
 	return ui.VStack(
 		ui.HStack(
 			xgift.IconTile(outline.WandMagicSparkles, pink, 56),
-			muted("Für Feiern: Gäste drucken selbst, deine Mediathek bleibt verborgen. Aktiv bis zum nächsten Neustart.", sizeSubhead).MaxLines(3).Flex(1),
-			primary("Kiosk starten …", func() {
+			muted(tr(txtSetKioskIntro), sizeSubhead).MaxLines(3).Flex(1),
+			primary(tr(txtSetKioskStart), func() {
 				if t := strings.TrimSpace(titleEd.Text()); t != s.EventTitle {
 					save(func(s *device.Settings) { s.EventTitle = t })
 				}
@@ -465,32 +468,32 @@ func (a *App) kioskSettings(ctx *gift.Context, st *states, s device.Settings, sa
 				a.openSheet(SheetKioskStart)
 			}),
 		).Gap(16).Align(geom.Center).Padding(18).Background(ui.ColorSurface).CornerRadius(14),
-		section("VERANSTALTUNG",
-			ui.Row("Titel").Accessory(rowField(ui.TextField(titleEd).Placeholder("z. B. Hochzeit Anna & Ben").FontSize(sizeBody).Frame(360, controlHeight)).
+		section(tr(txtSetEvent),
+			ui.Row(tr(txtSetEventTitle)).Accessory(rowField(ui.TextField(titleEd).Placeholder(tr(txtSetEventHint)).FontSize(sizeBody).Frame(360, controlHeight)).
 				OnSubmit(func(v string) { save(func(s *device.Settings) { s.EventTitle = strings.TrimSpace(v) }) })),
-			ui.Row("Eventfarbe").Accessory(ui.HStack(accents...).Gap(6)),
+			ui.Row(tr(txtSetEventColor)).Accessory(ui.HStack(accents...).Gap(6)),
 		),
-		section("DRUCKEN IM KIOSK",
-			ui.Row("Handy-Uploads sofort drucken").Accessory(ui.Toggle(s.PrintUploads, func(v bool) { save(func(s *device.Settings) { s.PrintUploads = v }) })),
-			ui.Row("Kamerabilder sofort drucken").Accessory(ui.Toggle(s.PrintCamera, func(v bool) { save(func(s *device.Settings) { s.PrintCamera = v }) })),
-			chipRow("Layouts für Gäste", layoutChips),
-			chipRow("Vorgabe ohne Wahl", defaultChips),
-			ui.Row("Höchstens je Foto").Accessory(xgift.Stepper(s.MaxCopies, 1, 5, sizeBody, func(v int) { save(func(s *device.Settings) { s.MaxCopies = v }) })),
+		section(tr(txtSetKioskPrint),
+			ui.Row(tr(txtSetPrintUploads)).Accessory(ui.Toggle(s.PrintUploads, func(v bool) { save(func(s *device.Settings) { s.PrintUploads = v }) })),
+			ui.Row(tr(txtSetPrintCamera)).Accessory(ui.Toggle(s.PrintCamera, func(v bool) { save(func(s *device.Settings) { s.PrintCamera = v }) })),
+			chipRow(tr(txtSetGuestLayouts), layoutChips),
+			chipRow(tr(txtSetLayoutPreset), defaultChips),
+			ui.Row(tr(txtSetMaxCopies)).Accessory(xgift.Stepper(s.MaxCopies, 1, 5, sizeBody, func(v int) { save(func(s *device.Settings) { s.MaxCopies = v }) })),
 		),
-		section("ZUGANG",
-			ui.Row("Betreuer-PIN").Value(pinState),
-			ui.Row("Neue PIN").Accessory(ui.HStack(
-				rowField(ui.TextField(pinEd).Placeholder("6 Ziffern").FontSize(sizeBody).Frame(180, controlHeight)),
-				secondary("Festlegen", func() {
+		section(tr(txtSetAccess),
+			ui.Row(tr(txtSetOperatorPin)).Value(pinState),
+			ui.Row(tr(txtSetNewPin)).Accessory(ui.HStack(
+				rowField(ui.TextField(pinEd).Placeholder(tr(txtSetPinHint)).FontSize(sizeBody).Frame(180, controlHeight)),
+				secondary(tr(txtSetPinApply), func() {
 					if !a.fail(a.dev.Device.SetPin(a.dev.Subject(), strings.TrimSpace(pinEd.Text()))) {
 						pinEd.SetText("")
 						save(func(*device.Settings) {})
-						a.show("PIN festgelegt.")
+						a.show(tr(txtSetPinSaved))
 					}
 				}),
 			).Gap(10).Align(geom.Center)),
 		),
-		muted("Im Kiosk sind Einstellungen und Mediathek gesperrt. Zurück zum Heimbetrieb: das Kontrollzentrum von oben herunterziehen, „Feier beenden“ und die PIN – oder die Box aus- und wieder einschalten. „Betreuung“ dort zeigt Papier, Aufträge und USB-Stick, ohne die Feier zu beenden.", sizeFootnote).MaxLines(4).PaddingInsets(geom.Insets{Left: 16}),
+		muted(tr(txtSetKioskFooter), sizeFootnote).MaxLines(4).PaddingInsets(geom.Insets{Left: 16}),
 	).Gap(18)
 }
 
@@ -507,7 +510,8 @@ func (a *App) storageSettings(ctx *gift.Context, st *states, s device.Settings) 
 
 	rows := []gift.View{}
 	for _, e := range events {
-		rows = append(rows, ui.Row(e.Title).Subtitle(e.StartedAt.Local().Format(" 02.01.2006 15:04")).
+		at := e.StartedAt.Local()
+		rows = append(rows, ui.Row(e.Title).Subtitle(" "+date(at)+" "+clock(at)).
 			Chevron(outline.AngleRight).OnTap(func() {
 			a.exportEvent = e.ID
 			a.exportAll = false
@@ -516,33 +520,35 @@ func (a *App) storageSettings(ctx *gift.Context, st *states, s device.Settings) 
 	}
 
 	if len(rows) == 0 {
-		rows = append(rows, ui.Row("Noch keine Feier").Subtitle("Fotos aus dem Kiosk erscheinen hier je Feier."))
+		rows = append(rows, ui.Row(tr(txtSetNoEvent)).Subtitle(tr(txtSetNoEventHint)))
 	}
 
 	return ui.VStack(
-		section("SPEICHERKARTE",
-			ui.Row("Belegt durch Fotos").Value(fmt.Sprintf("%s · %d Dateien", gib(us.Photos), us.Files)),
-			ui.Row("Frei").Value(gib(us.Free)),
-			ui.Row("Gesamt").Value(gib(us.Total)),
+		section(tr(txtSetMemoryCard),
+			ui.Row(tr(txtSetUsedBy)).Value(trn(txtSetUsedFiles, us.Files, i18n.String("size", gib(us.Photos)))),
+			ui.Row(tr(txtSetFree)).Value(gib(us.Free)),
+			ui.Row(tr(txtSetTotal)).Value(gib(us.Total)),
 		),
-		section("AUF USB-STICK KOPIEREN",
-			append(rows, ui.Row("Alle Fotos").Chevron(outline.AngleRight).OnTap(func() {
+		section(tr(txtSetCopyToUSB),
+			append(rows, ui.Row(tr(txtSetAllPhotos)).Chevron(outline.AngleRight).OnTap(func() {
 				a.exportEvent = ""
 				a.exportAll = true
 				a.openSheet(SheetExport)
 			}))...,
 		),
-		muted("Stick einstecken, Feier wählen, kopieren. Die Originale landen in einem Ordner mit dem Namen der Feier.", sizeFootnote).MaxLines(2).PaddingInsets(geom.Insets{Left: 16}),
-		section("BOX VERLEIHEN",
-			ui.Row("").Accessory(body("Alle Bilder löschen", sizeBody).Foreground(red)).
+		muted(tr(txtSetCopyFooter), sizeFootnote).MaxLines(2).PaddingInsets(geom.Insets{Left: 16}),
+		section(tr(txtSetLendBox),
+			ui.Row("").Accessory(body(tr(txtSetDeleteAll), sizeBody).Foreground(red)).
 				OnTap(func() { a.openSheet(SheetDeleteAll) }).Key("delete-all"),
 		),
-		muted("Löscht alle Fotos, Vorschaubilder und abgeschlossenen Druckaufträge. WLAN, Upload-Dienst, Drucker und Kiosk bleiben eingestellt.", sizeFootnote).MaxLines(2).PaddingInsets(geom.Insets{Left: 16}),
+		muted(tr(txtSetDeleteFoot), sizeFootnote).MaxLines(2).PaddingInsets(geom.Insets{Left: 16}),
 	).Gap(18)
 }
 
+// gib ist eine Größe in Gigabyte mit einer Nachkommastelle und dem
+// Dezimaltrennzeichen der Sprache: „1,2 GB“ oder „1.2 GB“.
 func gib(b int64) string {
-	return strings.Replace(fmt.Sprintf("%.1f GB", float64(b)/1e9), ".", ",", 1)
+	return number(float64(b)/1e9, 1) + " GB"
 }
 
 // chipRow ist eine Zeile mit Beschriftung und Chips darunter. Nebeneinander

@@ -2,7 +2,6 @@ package photo
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"image"
 	_ "image/jpeg" // Dekoder für DecodeConfig
@@ -14,6 +13,7 @@ import (
 
 	"go.wdy.de/nago/application/permission"
 
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 	"github.com/torbenschinke/eventprint/pkg/orient"
 )
 
@@ -55,11 +55,11 @@ func NewImport(mutex *sync.Mutex, repo Repository, originals Originals) Import {
 		}
 
 		if len(cmd.Data) == 0 {
-			return Photo{}, errors.New("die Bilddatei ist leer")
+			return Photo{}, localerr.New(msgImportEmpty)
 		}
 
 		if len(cmd.Data) > MaxImportBytes {
-			return Photo{}, errors.New("die Bilddatei ist zu groß")
+			return Photo{}, localerr.New(msgImportTooLarge)
 		}
 
 		cfg, format, err := image.DecodeConfig(bytes.NewReader(cmd.Data))
@@ -67,7 +67,7 @@ func NewImport(mutex *sync.Mutex, repo Repository, originals Originals) Import {
 			// HEIC kann nur gelesen werden, wenn libheif installiert und
 			// angemeldet ist (siehe pkg/heif). Die Meldung soll sagen, was
 			// zu tun ist.
-			return Photo{}, errors.New("das Bild kann nicht gelesen werden – bitte als JPEG, PNG oder HEIC senden")
+			return Photo{}, localerr.New(msgImportUnreadable)
 		}
 
 		width, height := cfg.Width, cfg.Height

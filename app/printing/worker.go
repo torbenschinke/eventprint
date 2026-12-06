@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/worldiety/i18n"
 )
 
 // worker arbeitet die Druckwarteschlange streng seriell ab. Das ist keine
@@ -119,7 +121,7 @@ func (w *worker) process(ctx context.Context, id JobID) {
 		job.State = StateFailed
 		job.Message = outcome.Message
 		if job.Message == "" {
-			job.Message = "Der Drucker hat den Auftrag nicht ausgeführt (" + outcome.Reason + ")."
+			job.Message = jobNotExecuted.Get(german(), i18n.String("reason", outcome.Reason))
 		}
 
 		slog.Error("print job rejected by printer",
@@ -267,11 +269,11 @@ func recoverStaleJobs(ctx context.Context, mutex *sync.Mutex, repo Repository, p
 		switch {
 		case job.State == StatePrinting:
 			job.State = StateFailed
-			job.Message = "Der Auftrag wurde durch einen Neustart der Fotobox unterbrochen."
+			job.Message = jobInterrupted.Get(german())
 
 		case job.CreatedAt.Before(cutoff):
 			job.State = StateFailed
-			job.Message = "Der Auftrag lag beim Neustart zu lange zurück und wurde nicht mehr automatisch gedruckt. Über 'Wiederholen' lässt er sich bewusst erneut ausgeben."
+			job.Message = jobTooOld.Get(german())
 
 		default:
 			job.PrinterJob = ""

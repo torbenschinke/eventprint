@@ -4,8 +4,10 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/worldiety/i18n"
 	"go.wdy.de/nago/application/permission"
-	"go.wdy.de/nago/pkg/std"
+
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // Resume gibt einen angehaltenen Drucker wieder frei.
@@ -35,8 +37,7 @@ func NewResume(ctx context.Context, printer Printer) Resume {
 		if err := resumer.Resume(ctx); err != nil {
 			slog.Error("cannot resume printer", "printer", printer.Name(), "err", err)
 
-			return std.NewLocalizedError("Drucker nicht freigegeben",
-				"CUPS hat die Freigabe abgelehnt. Im Terminal hilft 'sudo cupsenable "+printer.Name()+"'.")
+			return localerr.New(msgResumeRefused, i18n.String("printer", printer.Name()))
 		}
 
 		slog.Info("printer resumed by operator", "printer", printer.Name())

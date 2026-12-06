@@ -3,10 +3,13 @@ package usb
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/worldiety/i18n"
+
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // Drive ist ein Dateisystem auf einem USB-Datenträger, das die Fotobox
@@ -40,8 +43,14 @@ type Drive struct {
 //
 // Die Bezeichnung des Dateisystems zuerst, denn die hat er womöglich selbst
 // vergeben. Hersteller und Modell sind der Rückfall; ein leerer Titel wäre in
-// der Liste nicht anklickbar.
+// der Liste nicht anklickbar. Der letzte Rückfall ist deutsch; die
+// Oberfläche zeigt ihn mit [Drive.TitleIn] in ihrer Sprache.
 func (d Drive) Title() string {
+	return d.TitleIn(german())
+}
+
+// TitleIn ist [Drive.Title] in der Sprache von b.
+func (d Drive) TitleIn(b *i18n.Bundle) string {
 	if d.Label != "" {
 		return d.Label
 	}
@@ -50,12 +59,23 @@ func (d Drive) Title() string {
 		return name
 	}
 
-	return "USB-Stick"
+	return txtDrive.Get(b)
 }
 
-// SizeText ist die Größe zum Anzeigen.
+// SizeText ist die Größe zum Anzeigen, in deutscher Schreibweise.
 func (d Drive) SizeText() string {
 	return FormatSize(d.Size)
+}
+
+// SizeTextIn ist [Drive.SizeText] mit dem Dezimaltrennzeichen der Sprache
+// von b: „15,9 GB“ auf Deutsch, „15.9 GB“ auf Englisch.
+func (d Drive) SizeTextIn(b *i18n.Bundle) string {
+	sep := "."
+	if base, _ := b.Tag().Base(); base.String() == "de" {
+		sep = ","
+	}
+
+	return formatSize(d.Size, sep)
 }
 
 // FormatSize formatiert eine Byteanzahl in deutscher Schreibweise.
@@ -63,6 +83,11 @@ func (d Drive) SizeText() string {
 // Dezimale Einheiten, weil die Hersteller so rechnen: Auf dem Stick steht
 // "16 GB", und so soll er auch in der Liste heißen, nicht "14,9 GB".
 func FormatSize(b int64) string {
+	return formatSize(b, ",")
+}
+
+// formatSize ist [FormatSize] mit dem Dezimaltrennzeichen sep.
+func formatSize(b int64, sep string) string {
 	units := []string{"B", "kB", "MB", "GB", "TB"}
 
 	v := float64(b)
@@ -82,7 +107,7 @@ func FormatSize(b int64) string {
 		prec = 0
 	}
 
-	return strings.Replace(strconv.FormatFloat(v, 'f', prec, 64), ".", ",", 1) + " " + units[i]
+	return strings.Replace(strconv.FormatFloat(v, 'f', prec, 64), ".", sep, 1) + " " + units[i]
 }
 
 // DriveNotFoundError meldet, dass die Gerätedatei kein angebotener Stick ist.
@@ -94,8 +119,12 @@ type DriveNotFoundError struct {
 	Path string
 }
 
-func (e DriveNotFoundError) Error() string {
-	return "der USB-Stick " + e.Path + " ist nicht (mehr) angeschlossen"
+func (e DriveNotFoundError) Error() string { return e.Unwrap().Error() }
+
+// Unwrap liefert den Satz als übersetzbaren Fehler. So findet localerr.Text
+// ihn und zeigt ihn in der Sprache des Geräts.
+func (e DriveNotFoundError) Unwrap() error {
+	return localerr.New(msgDriveGone, i18n.String("path", e.Path))
 }
 
 // lsblkArgs sind die Argumente für lsblk.
@@ -227,7 +256,7 @@ func (b *flexBool) UnmarshalJSON(data []byte) error {
 	case "false", "0", "", "null":
 		*b = false
 	default:
-		return fmt.Errorf("unerwarteter Wahrheitswert %s", data)
+		return localerr.New(msgBadBool, i18n.String("value", string(data)))
 	}
 
 	return nil
@@ -246,7 +275,7 @@ func (n *flexInt) UnmarshalJSON(data []byte) error {
 
 	v, err := strconv.ParseInt(s, 10, 64)
 	if err != nil {
-		return fmt.Errorf("unerwartete Größe %s: %w", data, err)
+		return localerr.Wrap(err, msgBadSize, i18n.String("value", string(data)))
 	}
 
 	*n = flexInt(v)
@@ -263,7 +292,7 @@ func (n *flexInt) UnmarshalJSON(data []byte) error {
 func parseLsblk(data []byte) ([]Drive, error) {
 	var out lsblkOutput
 	if err := json.Unmarshal(data, &out); err != nil {
-		return nil, fmt.Errorf("die Laufwerksliste von lsblk ist unlesbar: %w", err)
+		return nil, localerr.Wrap(err, msgDriveList)
 	}
 
 	var drives []Drive

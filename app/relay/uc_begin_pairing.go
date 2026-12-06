@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"go.wdy.de/nago/application/permission"
+
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // BeginPairing bittet den Upload-Dienst, einen Code an die Mailadresse des
@@ -33,13 +35,8 @@ type Pairing struct {
 	Mail string
 }
 
-// Error ist ein Fehler mit einer Meldung für die Oberfläche.
-type Error string
-
-func (e Error) Error() string { return string(e) }
-
 // ErrMail meldet eine Eingabe, die keine Mailadresse ist.
-const ErrMail Error = "Das ist keine gültige Mailadresse."
+var ErrMail = localerr.New(msgMail)
 
 // NewBeginPairing erzeugt den Anwendungsfall.
 func NewBeginPairing() BeginPairing {

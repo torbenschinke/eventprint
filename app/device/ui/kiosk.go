@@ -1,7 +1,6 @@
 package uidevice
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/worldiety/gift"
@@ -10,6 +9,7 @@ import (
 	"github.com/worldiety/gift/icon/outline"
 	"github.com/worldiety/gift/kiosk"
 	"github.com/worldiety/gift/ui"
+	"github.com/worldiety/i18n"
 
 	"github.com/torbenschinke/eventprint/app/camera"
 	"github.com/torbenschinke/eventprint/app/device"
@@ -40,7 +40,7 @@ type kioskData struct {
 func (a *App) guided() kiosk.GuidedAccess {
 	return kiosk.GuidedAccess{
 		StatusBar: true,
-		End:       "Feier beenden",
+		End:       txtKioskEndParty.String(),
 		Digits:    device.PinLength,
 		Unlock:    func(code string) error { return a.dev.Device.Unlock(a.dev.Subject(), code) },
 		Ended:     a.partyEnded,
@@ -101,9 +101,9 @@ func (a *App) partyScreen(ctx *gift.Context, st *states) gift.View {
 
 	queue := gift.View(ui.Box().Frame(1, 1))
 	if d.printing || d.queued > 0 {
-		label := "Wird gedruckt"
+		label := tr(txtKioskPrinting)
 		if d.queued > 1 {
-			label = fmt.Sprintf("Wird gedruckt · noch %d in der Warteschlange", d.queued-1)
+			label = trv(txtKioskQueue, i18n.Int("n", d.queued-1))
 		}
 
 		queue = ui.HStack(
@@ -118,7 +118,7 @@ func (a *App) partyScreen(ctx *gift.Context, st *states) gift.View {
 	if len(d.photos) == 0 {
 		grid = ui.VStack(
 			ui.Icon(outline.CameraPhoto).Size(64).Foreground(kioskMuted),
-			body("Noch keine Fotos. Das erste Bild von Kamera oder Handy erscheint hier.", sizeTitle3).Foreground(kioskMuted).MaxLines(2),
+			body(tr(txtKioskEmpty), sizeTitle3).Foreground(kioskMuted).MaxLines(2),
 		).Gap(16).Align(geom.Center).Flex(1)
 	} else {
 		grid = ui.ImageGallery(g).
@@ -142,7 +142,7 @@ func (a *App) partyScreen(ctx *gift.Context, st *states) gift.View {
 		ui.HStack(
 			ui.VStack(
 				title(k.Title, pick(sizeLargeTitle, sizeTitle1)).Foreground(white).MaxLines(1),
-				body("Tippe auf ein Foto, um es zu drucken", pick(sizeTitle3, sizeSubhead)).Foreground(kioskMuted),
+				body(tr(txtKioskTap), pick(sizeTitle3, sizeSubhead)).Foreground(kioskMuted),
 			).Gap(pick(6, 2)).Flex(1),
 			queue,
 		).Gap(16).Align(geom.BottomLeading).PaddingInsets(geom.Insets{Top: pick(18, 6), Left: gutter(), Right: gutter(), Bottom: pick(20, 10)}),
@@ -221,17 +221,17 @@ func (a *App) kioskInvite(d kioskData) gift.View {
 		code = xgift.QRCode(d.address.URL, edge)
 	} else {
 		code = ui.VStack(
-			title("Gerade nicht möglich", pick(sizeBody, sizeSubhead)).Foreground(white),
-			body(orDash(d.address.Problem), pick(sizeSubhead, sizeFootnote)).Foreground(kioskMuted).MaxLines(3).Align(ui.AlignCenter),
+			title(tr(txtKioskInviteUnavailable), pick(sizeBody, sizeSubhead)).Foreground(white),
+			body(orDash(d.address.ProblemIn(ui.Texts())), pick(sizeSubhead, sizeFootnote)).Foreground(kioskMuted).MaxLines(3).Align(ui.AlignCenter),
 		).Gap(8).Align(geom.Center).Frame(edge, edge).Background(kioskRaised).CornerRadius(16).Padding(pick(16, 10))
 	}
 
 	door := code
 
-	cam := "Kamera nicht verbunden"
+	cam := tr(txtKioskCameraOff)
 	camColor := kioskMuted
 	if d.camera.State == camera.StateConnected {
-		cam, camColor = "Kamera bereit", ui.RGB(0x34, 0xC7, 0x59)
+		cam, camColor = tr(txtKioskCameraReady), ui.RGB(0x34, 0xC7, 0x59)
 	}
 
 	chip := func(dot ui.Color, label string) gift.View {
@@ -244,8 +244,8 @@ func (a *App) kioskInvite(d kioskData) gift.View {
 	}
 
 	return ui.VStack(
-		title("Eigene Fotos drucken", pick(sizeTitle2, sizeBody)).Foreground(white),
-		body("Scannen · Foto wählen · abholen", pick(sizeBody, sizeFootnote)).Foreground(kioskMuted),
+		title(tr(txtKioskInviteTitle), pick(sizeTitle2, sizeBody)).Foreground(white),
+		body(tr(txtKioskInviteSteps), pick(sizeBody, sizeFootnote)).Foreground(kioskMuted),
 		door,
 		fill(),
 		ui.HStack(chip(camColor, cam)).Gap(8),
@@ -307,7 +307,7 @@ func (a *App) kioskPrintSheet(ctx *gift.Context, st *states) gift.View {
 
 		style := ui.ButtonStyle{Background: kioskRaised, Border: border, CornerRadius: 22}
 		cards = append(cards, ui.Button(
-			ui.Text(printing.TemplateByID(t).Name).FontSize(pick(sizeTitle3, sizeSubhead)).Font(boldFont).Foreground(white).MaxLines(1),
+			ui.Text(templateName(printing.TemplateByID(t))).FontSize(pick(sizeTitle3, sizeSubhead)).Font(boldFont).Foreground(white).MaxLines(1),
 			touch(func() { st.kioskTemplate.Set(t) }),
 		).Style(style).HoverStyle(style).PressedStyle(style).MinHeight(pick(96, 60)).Flex(1))
 	}
@@ -318,26 +318,26 @@ func (a *App) kioskPrintSheet(ctx *gift.Context, st *states) gift.View {
 		ui.VStack(paper).Align(geom.Center).Padding(pick(30, 12)).Background(kioskRaised).CornerRadius(pick(22, 16)),
 		ui.VStack(
 			ui.HStack(
-				title("Wie soll dein Foto aussehen?", pick(sizeLargeTitle, sizeTitle3)).Foreground(white).MaxLines(2).Flex(1),
-				body(fmt.Sprintf("schließt in %d s", int(left.Seconds())), pick(sizeSubhead, sizeCaption)).Foreground(kioskMuted),
+				title(tr(txtKioskQuestion), pick(sizeLargeTitle, sizeTitle3)).Foreground(white).MaxLines(2).Flex(1),
+				body(trv(txtKioskCloses, i18n.Int("n", int(left.Seconds()))), pick(sizeSubhead, sizeCaption)).Foreground(kioskMuted),
 			).Align(geom.Center),
 			ui.HStack(cards...).Gap(pick(16, 8)),
 			ui.HStack(
-				title("Anzahl", pick(sizeTitle3, sizeBody)).Foreground(white).Flex(1),
+				title(tr(txtKioskCopies), pick(sizeTitle3, sizeBody)).Foreground(white).Flex(1),
 				xgift.Stepper(copies, 1, maxCopies, pick(sizeTitle2, sizeBody), func(v int) { touch(func() { st.kioskCopies.Set(v) })() }),
-				body(fmt.Sprintf("höchstens %d", maxCopies), pick(sizeSubhead, sizeCaption)).Foreground(kioskMuted),
+				body(trv(txtKioskMaxCopies, i18n.Int("n", maxCopies)), pick(sizeSubhead, sizeCaption)).Foreground(kioskMuted),
 			).Gap(pick(16, 8)).Align(geom.Center).Padding(pick(16, 8)).Background(kioskRaised).CornerRadius(18),
 			fill(),
 			ui.HStack(
-				filled("Abbrechen", kioskRaised, white, func() { a.dismissSheet() }),
-				filled("Drucken", ui.ColorAccent, ink, func() {
+				tinted(tr(txtCancel), white, func() { a.dismissSheet() }).Flex(1),
+				filled(tr(txtKioskPrint), ui.ColorAccent, ink, func() {
 					_, err := a.dev.Printing.PrintSimple(a.dev.Subject(), printing.SimpleCmd{Photo: id, Template: tpl, Copies: copies})
 					if a.fail(err) {
 						return
 					}
 
 					a.dismissSheet()
-					a.show("Dein Foto wird gedruckt. Abholen am Drucker.")
+					a.show(tr(txtKioskPrinted))
 				}).Flex(1),
 			).Gap(pick(16, 10)),
 		).Gap(pick(22, 10)).Flex(1),
@@ -360,21 +360,21 @@ func (a *App) operatorSheet(ctx *gift.Context, st *states) gift.View {
 	}
 
 	return sheetCard(760,
-		ui.HStack(title("Betreuung", sizeTitle1).Flex(1), secondary("Sperren", func() {
+		ui.HStack(title(tr(txtAppOperator), sizeTitle1).Flex(1), secondary(tr(txtKioskLock), func() {
 			a.dev.Relock()
 			a.dismissSheet()
 		})).Align(geom.Center),
 		a.printerCard(d, func() {}),
 		ui.VScroll(ui.VStack(rows...)).MaxHeight(240).Background(ui.ColorBackground).CornerRadius(14),
 		ui.HStack(
-			secondary("Fotos auf USB-Stick kopieren", func() {
+			secondary(tr(txtKioskCopyToUSB), func() {
 				a.exportEvent = k.Event
 				a.exportAll = false
 				a.openSheet(SheetExport)
 			}),
 			fill(),
-			filled("Feier beenden", red, white, a.stopParty),
+			filled(tr(txtKioskEndParty), red, white, a.stopParty),
 		).Gap(12).Align(geom.Center),
-		muted("Die Freischaltung endet nach zehn Minuten von selbst. Ausschalten der Box führt ebenfalls zurück in den Heimbetrieb.", sizeFootnote).MaxLines(2),
+		muted(tr(txtKioskUnlockNote), sizeFootnote).MaxLines(2),
 	)
 }

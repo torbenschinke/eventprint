@@ -7,9 +7,11 @@ import (
 	"github.com/worldiety/gift/geom"
 	"github.com/worldiety/gift/icon/outline"
 	"github.com/worldiety/gift/ui"
+	"github.com/worldiety/i18n"
 
 	"github.com/torbenschinke/eventprint/app/photo"
 	"github.com/torbenschinke/eventprint/app/printing"
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 	"github.com/torbenschinke/eventprint/pkg/xgift"
 )
 
@@ -25,8 +27,8 @@ func (a *App) studioScreen(ctx *gift.Context, st *states) gift.View {
 
 	if len(a.studio) == 0 {
 		return ui.VStack(
-			muted("Keine Fotos ausgewählt.", sizeBody),
-			primary("Fotos auswählen", func() { a.openLibrary(photo.ScopeAll, "") }),
+			muted(tr(txtStudioEmpty), sizeBody),
+			primary(tr(txtStudioChoose), func() { a.openLibrary(photo.ScopeAll, "") }),
 		).Gap(16).Align(geom.Center).Flex(1)
 	}
 
@@ -45,34 +47,31 @@ func (a *App) studioScreen(ctx *gift.Context, st *states) gift.View {
 	// sich eine Kapsel.
 	h := float32(controlHeight)
 	glassIcon := func(sym ui.Symbol, label string, fg ui.Color, fn func()) gift.View {
-		return ui.Button(ui.Icon(sym).Size(20).Foreground(fg), fn).
-			Style(clearButton).HoverStyle(clearButton).
-			PressedStyle(ui.ButtonStyle{Background: ui.Fade(ui.ColorLabel, 0.1), CornerRadius: capsule(h)}).
-			Lift(true).
-			Frame(h, h).Label(label)
+		return ui.Button(ui.Icon(sym), fn).Variant(ui.ButtonPlain).Tint(fg).Lift(true).
+			Frame(h, h).Padding(0).Label(label)
 	}
 
-	back := glassIcon(outline.ChevronLeft, "Zurück zu den Fotos", ui.ColorLabel, func() {
+	back := glassIcon(outline.ChevronLeft, tr(txtStudioBack), ui.ColorLabel, func() {
 		a.selected = append([]photo.ID(nil), a.studio...)
 		a.open(appLibrary)
 	})
-	add := glassIcon(outline.Plus, "Fotos hinzufügen", ui.ColorLabel, func() {
+	add := glassIcon(outline.Plus, tr(txtStudioAdd), ui.ColorLabel, func() {
 		a.selected = append([]photo.ID(nil), a.studio...)
 		a.openLibraryKeep(photo.ScopeAll)
 	})
-	clearAll := glassIcon(outline.TrashBin, "Leeren", red, func() {
+	clearAll := glassIcon(outline.TrashBin, tr(txtStudioClear), red, func() {
 		a.studio = nil
 		st.selection.Set(st.selection.Get() + 1)
 		a.home()
 	})
 
 	group := func(items ...gift.View) gift.View {
-		return glassPane(capsule(h), paneTint(), ui.HStack(items...).Align(geom.Center))
+		return glassPane(h/2, paneTint(), ui.HStack(items...).Align(geom.Center))
 	}
 
 	header := ui.HStack(
 		group(back),
-		title(fmt.Sprintf("Drucken · %d %s", len(a.studio), plural(len(a.studio), "Foto", "Fotos")), pick(sizeTitle3, sizeBody)).MaxLines(1),
+		title(trv(txtStudioTitle, i18n.String("photos", trn(txtNPhotos, len(a.studio)))), pick(sizeTitle3, sizeBody)).MaxLines(1),
 		fill(),
 		group(add, clearAll),
 	).Gap(14).Align(geom.Center).MinHeight(studioHeader())
@@ -171,10 +170,10 @@ func (a *App) filmstrip(ctx *gift.Context, st *states, items []photo.Location) g
 
 		clear := ui.ButtonStyle{Background: ui.ColorClear, Border: noBorder}
 		cells = append(cells, ui.Button(img, func() { st.active.Set(i) }).Style(clear).HoverStyle(clear).PressedStyle(clear).
-			Label(fmt.Sprintf("Foto %d", i+1)))
+			Label(trv(txtStudioPhoto, i18n.Int("n", i+1))))
 	}
 
-	cells = append(cells, iconButton(outline.Plus, "Fotos hinzufügen", ui.ColorAccent, func() {
+	cells = append(cells, iconButton(outline.Plus, tr(txtStudioAdd), ui.ColorAccent, func() {
 		a.selected = append([]photo.ID(nil), a.studio...)
 		a.openLibraryKeep(photo.ScopeAll)
 	}).Frame(filmThumb(), filmThumb()))
@@ -229,13 +228,13 @@ func (a *App) studioPreview(ctx *gift.Context, st *states) gift.View {
 	sheet := active/m + 1
 	of := layout.Sheets(len(a.studio))
 
-	label := fmt.Sprintf("Vorschau · Blatt %d von %d", sheet, of)
+	label := trv(txtStudioPreview, i18n.Int("sheet", sheet), i18n.Int("of", of))
 	if res.Loading() {
-		label = "Vorschau wird berechnet …"
+		label = tr(txtStudioPreviewBusy)
 	}
 
 	if res.Err() != nil {
-		label = res.Err().Error()
+		label = localerr.Text(res.Err(), ui.Texts())
 	}
 
 	return ui.VStack(
@@ -299,10 +298,10 @@ func (a *App) inspector(ctx *gift.Context, st *states, sheets int) gift.View {
 		finish = 1
 	}
 
-	printLabel := fmt.Sprintf("%d Blatt drucken", sheets)
+	printLabel := trn(txtStudioPrint, sheets)
 
 	stepper := xgift.Stepper(copies, 1, printing.MaxCopies, sizeBody, st.copies.Set)
-	finishes := ui.SegmentedControl(finish, []string{"Glanz", "Matt"}, func(i int) {
+	finishes := ui.SegmentedControl(finish, []string{tr(txtStudioGlossy), tr(txtStudioMatte)}, func(i int) {
 		set(func(l *printing.Layout) {
 			l.Finish = printing.FinishGlossy
 			if i == 1 {
@@ -312,7 +311,7 @@ func (a *App) inspector(ctx *gift.Context, st *states, sheets int) gift.View {
 	}).Capsule(true).FontSize(sizeSubhead).Frame(pick(170, 130), controlHeight)
 
 	design := glassPane(pick(30, 20), paneTint(),
-		ui.SegmentedControl(tab, []string{"Format", "Design", "Bild", "Text"}, st.studioTab.Set).Capsule(true).
+		ui.SegmentedControl(tab, []string{tr(txtStudioTabFormat), tr(txtStudioTabDesign), tr(txtStudioTabImage), tr(txtStudioTabText)}, st.studioTab.Set).Capsule(true).
 			FontSize(sizeSubhead).Frame(geom.Unbounded(), controlHeight).Key("tabs"),
 		ui.VScroll(content).Flex(1),
 	).Gap(pick(10, 6)).Padding(pick(16, 10)).Flex(1)
@@ -330,7 +329,7 @@ func (a *App) inspector(ctx *gift.Context, st *states, sheets int) gift.View {
 		bar = glassPane(30, paneTint(),
 			ui.HStack(stepper, fill(), finishes).Align(geom.Center),
 			xgift.Fill(primary(printLabel, func() { a.print(st) })).Height(52),
-			muted(fmt.Sprintf("Danach noch etwa %d Blatt im Drucker", max(0, paper-sheets)), sizeFootnote).Align(ui.AlignCenter),
+			muted(trn(txtStudioPaperLeft, max(0, paper-sheets)), sizeFootnote).Align(ui.AlignCenter),
 		).Gap(10).Padding(14)
 	}
 
@@ -387,14 +386,14 @@ func choiceCard(name, hint string, selected bool, fn func()) gift.View {
 func (a *App) formatTab(l printing.Layout, set func(func(*printing.Layout))) gift.View {
 	cards := []gift.View{}
 	for _, f := range printing.Formats() {
-		cards = append(cards, choiceCard(f.Name, f.Hint, l.Normalized().Format == f.ID, func() {
+		cards = append(cards, choiceCard(choiceName(f), choiceHint(f), l.Normalized().Format == f.ID, func() {
 			set(func(l *printing.Layout) { l.Format = f.ID })
 			a.st.active.Set(0)
 		}))
 	}
 
 	return ui.VStack(
-		muted("Alle Formate auf 10 × 15 cm Fotopapier", sizeFootnote),
+		muted(tr(txtStudioPaper), sizeFootnote),
 		xgift.Grid(2, 10, cards...),
 	).Gap(10).PaddingInsets(geom.Insets{Top: 12})
 }
@@ -403,10 +402,10 @@ func (a *App) designTab(l printing.Layout, set func(func(*printing.Layout))) gif
 	l = l.Normalized()
 	cards := []gift.View{}
 	for _, d := range printing.Designs() {
-		cards = append(cards, choiceCard(d.Name, d.Hint, l.Design == d.ID, func() { set(func(l *printing.Layout) { l.Design = d.ID }) }))
+		cards = append(cards, choiceCard(choiceName(d), choiceHint(d), l.Design == d.ID, func() { set(func(l *printing.Layout) { l.Design = d.ID }) }))
 	}
 
-	frames := []gift.View{body("Rahmenfarbe", sizeSubhead).Flex(1)}
+	frames := []gift.View{body(tr(txtStudioFrameColor), sizeSubhead).Flex(1)}
 	for _, f := range printing.Frames() {
 		ring := ui.Border{Width: 1, Color: ui.ColorSeparator}
 		if l.Frame == f.ID {
@@ -415,7 +414,7 @@ func (a *App) designTab(l printing.Layout, set func(func(*printing.Layout))) gif
 
 		face := ui.ButtonStyle{Background: parseHex(f.Hint, white), Border: ring, CornerRadius: 20}
 		frames = append(frames, ui.Button(ui.Box().Frame(28, 28), func() { set(func(l *printing.Layout) { l.Frame = f.ID }) }).
-			Style(face).HoverStyle(face).PressedStyle(face).Frame(controlHeight, controlHeight).Label(f.Name))
+			Style(face).HoverStyle(face).PressedStyle(face).Frame(controlHeight, controlHeight).Label(choiceName(f)))
 	}
 
 	rows := []gift.View{
@@ -426,9 +425,9 @@ func (a *App) designTab(l printing.Layout, set func(func(*printing.Layout))) gif
 	// Die Breite des Passepartouts: 1 cm ist der Rand des Kiosks, schmaler
 	// wirkt ein Blatt eleganter.
 	if l.Design == printing.DesignMatte {
-		mats := []gift.View{body("Randbreite", sizeSubhead).Flex(1)}
+		mats := []gift.View{body(tr(txtStudioMatWidth), sizeSubhead).Flex(1)}
 		for _, m := range printing.Mats() {
-			mats = append(mats, xgift.Chip(m.Name, l.Mat.Is(m.ID), sizeSubhead, blue, func() { set(func(l *printing.Layout) { l.Mat = m.ID }) }))
+			mats = append(mats, xgift.Chip(choiceName(m), l.Mat.Is(m.ID), sizeSubhead, blue, func() { set(func(l *printing.Layout) { l.Mat = m.ID }) }))
 		}
 
 		rows = append(rows, ui.HStack(mats...).Gap(8).Align(geom.Center))
@@ -436,7 +435,7 @@ func (a *App) designTab(l printing.Layout, set func(func(*printing.Layout))) gif
 
 	return ui.VStack(append(rows,
 		ui.List(
-			ui.Row("Datumsstempel").Subtitle("Datum orange in der Ecke, wie früher").
+			ui.Row(tr(txtStudioDateStamp)).Subtitle(tr(txtStudioDateStampSub)).
 				Accessory(ui.Toggle(l.DateStamp, func(v bool) { set(func(l *printing.Layout) { l.DateStamp = v }) })),
 		),
 	)...).Gap(14).PaddingInsets(geom.Insets{Top: 12})
@@ -446,14 +445,14 @@ func (a *App) imageTab(l printing.Layout, set func(func(*printing.Layout))) gift
 	l = l.Normalized()
 	chips := []gift.View{}
 	for _, f := range printing.Filters() {
-		chips = append(chips, xgift.Chip(f.Name, l.Filter == f.ID, sizeSubhead, blue, func() { set(func(l *printing.Layout) { l.Filter = f.ID }) }))
+		chips = append(chips, xgift.Chip(choiceName(f), l.Filter == f.ID, sizeSubhead, blue, func() { set(func(l *printing.Layout) { l.Filter = f.ID }) }))
 	}
 
 	return ui.VStack(
-		muted("Farbanmutung", sizeFootnote),
+		muted(tr(txtStudioLook), sizeFootnote),
 		xgift.Grid(int(pick(3, 2)), 8, chips...),
 		ui.List(
-			ui.Row("Ausschnitt auf Gesichter").Subtitle("Erkennt Personen und rückt sie ins Bild").
+			ui.Row(tr(txtStudioFaceCrop)).Subtitle(tr(txtStudioFaceCropSub)).
 				Accessory(ui.Toggle(l.FaceCrop, func(v bool) { set(func(l *printing.Layout) { l.FaceCrop = v }) })),
 		),
 	).Gap(12).PaddingInsets(geom.Insets{Top: 12})
@@ -465,32 +464,32 @@ func (a *App) textTab(ctx *gift.Context, l printing.Layout, set func(func(*print
 
 	fonts := []gift.View{}
 	for _, f := range printing.CaptionFonts() {
-		fonts = append(fonts, xgift.Chip(f.Name, l.CaptionFont == f.ID, sizeSubhead, blue, func() { set(func(l *printing.Layout) { l.CaptionFont = f.ID }) }))
+		fonts = append(fonts, xgift.Chip(choiceName(f), l.CaptionFont == f.ID, sizeSubhead, blue, func() { set(func(l *printing.Layout) { l.CaptionFont = f.ID }) }))
 	}
 
 	var hint string
 	switch {
 	case l.Format == printing.FormatPassport:
-		hint = "Passfotos bleiben ohne Beschriftung."
+		hint = tr(txtStudioCaptionPassport)
 	case l.Design == printing.DesignPolaroid:
-		hint = "Steht im breiten Steg des Polaroids."
+		hint = tr(txtStudioCaptionPolaroid)
 	case l.Design == printing.DesignGallery:
-		hint = "Steht unter dem Bild wie ein Schild im Museum."
+		hint = tr(txtStudioCaptionGallery)
 	case l.Design == printing.DesignMatte:
-		hint = "Steht im unteren Rand des Passepartouts."
+		hint = tr(txtStudioCaptionMatte)
 	default:
-		hint = "Randlos und Film haben keinen Platz für Text – wähle Polaroid, Galerie oder Passepartout."
+		hint = tr(txtStudioCaptionNone)
 	}
 
 	return ui.VStack(
-		body("Beschriftung", sizeSubhead),
+		body(tr(txtStudioCaption), sizeSubhead),
 		field(ui.TextField(ed).
-			Placeholder("z. B. Sommerfest 2026").
+			Placeholder(tr(txtStudioCaptionPlaceholder)).
 			FontSize(sizeBody).
 			OnChange(func(v string) { set(func(l *printing.Layout) { l.Caption = v }) }).
 			MinHeight(controlHeight)),
 		muted(hint, sizeFootnote),
-		body("Schrift", sizeSubhead),
+		body(tr(txtStudioFont), sizeSubhead),
 		ui.HScroll(fonts...).Gap(8),
 		ui.Box().Frame(1, ui.OnScreenKeyboardHeight()),
 	).Gap(10).PaddingInsets(geom.Insets{Top: 12})

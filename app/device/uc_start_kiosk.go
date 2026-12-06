@@ -1,7 +1,6 @@
 package device
 
 import (
-	"errors"
 	"strings"
 	"sync"
 	"time"
@@ -9,6 +8,7 @@ import (
 	"go.wdy.de/nago/application/permission"
 
 	"github.com/torbenschinke/eventprint/app/photo"
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // StartKioskCmd beschreibt die Feier, die beginnt.
@@ -44,7 +44,7 @@ func NewStartKiosk(mutex *sync.Mutex, settings SettingsStore, kiosk KioskStore, 
 		}
 
 		if current.Active() {
-			return current, errors.New("der Kiosk läuft bereits")
+			return current, localerr.New(msgKioskRunning)
 		}
 
 		title := strings.TrimSpace(cmd.Title)

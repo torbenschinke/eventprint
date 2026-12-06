@@ -1,13 +1,13 @@
 package uidevice
 
 import (
-	"fmt"
 	"slices"
 
 	"github.com/worldiety/gift"
 	"github.com/worldiety/gift/geom"
 	"github.com/worldiety/gift/icon/outline"
 	"github.com/worldiety/gift/ui"
+	"github.com/worldiety/i18n"
 
 	"github.com/torbenschinke/eventprint/app/device"
 	"github.com/torbenschinke/eventprint/app/photo"
@@ -89,43 +89,43 @@ func (a *App) jobsScreen(ctx *gift.Context, st *states) gift.View {
 	}
 
 	if len(rows) == 0 {
-		rows = append(rows, ui.Row("Noch keine Aufträge").Subtitle("Gedruckte Blätter erscheinen hier."))
+		rows = append(rows, ui.Row(tr(txtJobsEmpty)).Subtitle(tr(txtJobsEmptyDetail)))
 	}
 
 	return ui.VScroll(ui.VStack(ui.VStack(
 		ui.HStack(
-			iconButton(outline.Home, "Home", ui.ColorAccent, func() { a.home() }),
-			title("Aufträge", pick(sizeTitle1, sizeTitle2)).Flex(1),
+			iconButton(outline.Home, tr(txtHome), ui.ColorAccent, func() { a.home() }),
+			title(tr(txtAppJobs), pick(sizeTitle1, sizeTitle2)).Flex(1),
 		).Gap(12).Align(geom.Center),
 		a.printerCard(d, refresh),
-		section("DRUCKAUFTRÄGE", rows...),
+		section(tr(txtJobsSection), rows...),
 	).Gap(20).Padding(pick(32, 16)).MinWidth(vw())).Align(geom.Top)).Flex(1)
 }
 
 // printerCard zeigt den Zustand des Druckers und die Handgriffe dazu.
 func (a *App) printerCard(d jobsData, refresh func()) gift.View {
-	state, color := "Bereit", greenText
+	state, color := tr(txtJobsPrinterReady), greenText
 	detail := d.printer.Queue
 	switch {
 	case d.settings.Printer.TestMode():
-		state, color, detail = "Testbetrieb", orange, "Kein Drucker eingerichtet – Aufträge laufen durch, gedruckt wird nichts."
+		state, color, detail = tr(txtJobsPrinterTestMode), orange, tr(txtJobsNoPrinter)
 	case !d.printer.OK():
-		state, color, detail = "Gestört", red, d.printer.Problem()
+		state, color, detail = tr(txtJobsPrinterFault), red, d.printer.ProblemIn(ui.Texts())
 	}
 
 	actions := []gift.View{
-		secondary("Neues Papier eingelegt", func() {
+		secondary(tr(txtJobsPaperLoaded), func() {
 			if _, err := a.dev.Device.RefillPaper(a.dev.Subject()); !a.fail(err) {
-				a.show("Papiervorrat zurückgesetzt.")
+				a.show(tr(txtJobsPaperReset))
 				refresh()
 			}
 		}),
 	}
 
 	if !d.printer.Enabled && d.printer.Exists {
-		actions = append(actions, primary("Drucker freigeben", func() {
+		actions = append(actions, primary(tr(txtJobsResumePrinter), func() {
 			if !a.fail(a.dev.Printing.Resume(a.dev.Subject())) {
-				a.show("Der Drucker läuft wieder.")
+				a.show(tr(txtJobsPrinterRuns))
 				refresh()
 			}
 		}))
@@ -138,7 +138,7 @@ func (a *App) printerCard(d jobsData, refresh func()) gift.View {
 			ui.Text(state).FontSize(sizeSubhead).Font(boldFont).Foreground(color),
 		).Gap(14).Align(geom.Center),
 		ui.HStack(
-			body(fmt.Sprintf("%d von %d Blatt übrig", d.settings.PaperLeft, max(d.settings.PaperCapacity, 1)), sizeSubhead).Flex(1),
+			body(trn(txtJobsPaperLeft, max(d.settings.PaperCapacity, 1), i18n.Int("left", d.settings.PaperLeft)), sizeSubhead).Flex(1),
 			ui.HStack(actions...).Gap(10),
 		).Gap(12).Align(geom.Center),
 	)
@@ -148,18 +148,18 @@ func describeJob(job printing.Job) string {
 	name := string(job.Layout.Format)
 	for _, f := range printing.Formats() {
 		if f.ID == job.Layout.Normalized().Format {
-			name = f.Name
+			name = choiceName(f)
 		}
 	}
 
 	for _, d := range printing.Designs() {
 		if d.ID == job.Layout.Normalized().Design {
-			name += " · " + d.Name
+			name += " · " + choiceName(d)
 		}
 	}
 
 	if job.Sheets > 1 {
-		name = fmt.Sprintf("Blatt %d von %d · %s", job.Sheet, job.Sheets, name)
+		name = trv(txtJobsSheetOf, i18n.Int("sheet", job.Sheet), i18n.Int("sheets", job.Sheets)) + " · " + name
 	}
 
 	return name
@@ -190,28 +190,29 @@ func (a *App) jobRow(job printing.Job, thumbs map[photo.ID]string, refresh func(
 	var action gift.View = ui.Box().Frame(1, 1)
 	switch {
 	case job.State == printing.StateFailed:
-		action = link("Wiederholen", func() {
+		action = link(tr(txtJobsRetry), func() {
 			if !a.fail(a.dev.Printing.Retry(a.dev.Subject(), job.ID)) {
 				refresh()
 			}
 		})
 	case !job.State.Done():
-		action = link("Abbrechen", func() {
+		action = link(tr(txtCancel), func() {
 			if !a.fail(a.dev.Printing.Cancel(a.dev.Subject(), job.ID)) {
 				refresh()
 			}
 		})
 	}
 
-	sub := job.CreatedAt.Local().Format("02.01. 15:04")
+	created := job.CreatedAt.Local()
+	sub := dayMonth(created) + " " + clock(created)
 	if job.State == printing.StateFailed && job.Message != "" {
-		sub += " · " + job.Message
+		sub += " · " + job.MessageIn(ui.Texts())
 	}
 
 	return ui.HStack(
 		img,
 		ui.VStack(body(describeJob(job), sizeBody).MaxLines(1), muted(sub, sizeFootnote).MaxLines(2)).Gap(2).Flex(1),
-		ui.Text(job.State.String()).FontSize(sizeSubhead).Font(boldFont).Foreground(stateColor(job.State)),
+		ui.Text(jobStateName(job.State)).FontSize(sizeSubhead).Font(boldFont).Foreground(stateColor(job.State)),
 		action,
 	).Gap(12).Align(geom.Center).PaddingInsets(geom.Insets{Left: 14, Right: 14, Top: 6, Bottom: 6}).MinHeight(58)
 }
@@ -247,12 +248,12 @@ func (a *App) printingSheet(ctx *gift.Context, st *states) gift.View {
 	}
 
 	total := max(len(d.jobs), 1)
-	head, sub := "Wird gedruckt", fmt.Sprintf("Blatt %d von %d", min(done+1, total), total)
+	head, sub := tr(txtJobsBatchPrinting), trv(txtJobsSheetOf, i18n.Int("sheet", min(done+1, total)), i18n.Int("sheets", total))
 	switch {
 	case open == 0 && failed == 0 && res.Loaded():
-		head, sub = "Fertig gedruckt", fmt.Sprintf("%d %s", done, plural(done, "Blatt", "Blätter"))
+		head, sub = tr(txtJobsBatchDone), trn(txtJobsBatchSheets, done)
 	case failed > 0 && open == 0:
-		head, sub = "Nicht alles gedruckt", fmt.Sprintf("%d von %d Blatt fehlen", failed, total)
+		head, sub = tr(txtJobsBatchIncomplete), trn(txtJobsBatchMissing, total, i18n.Int("failed", failed))
 	}
 
 	var preview gift.View = ui.Box().Frame(128, 192).Background(ui.ColorBackground)
@@ -268,7 +269,7 @@ func (a *App) printingSheet(ctx *gift.Context, st *states) gift.View {
 
 	problem := ""
 	if !d.printer.OK() && !d.settings.Printer.TestMode() {
-		problem = d.printer.Problem()
+		problem = d.printer.ProblemIn(ui.Texts())
 	}
 
 	rows := []gift.View{}
@@ -278,7 +279,7 @@ func (a *App) printingSheet(ctx *gift.Context, st *states) gift.View {
 
 	actions := []gift.View{}
 	if open > 0 {
-		actions = append(actions, filled("Abbrechen", dangerWash, red, func() {
+		actions = append(actions, tinted(tr(txtCancel), red, func() {
 			var ids []printing.JobID
 			for _, j := range d.jobs {
 				if !j.State.Done() {
@@ -293,7 +294,7 @@ func (a *App) printingSheet(ctx *gift.Context, st *states) gift.View {
 	}
 
 	if problem != "" || failed > 0 {
-		actions = append(actions, secondary("Eingelegt – weiter drucken", func() {
+		actions = append(actions, secondary(tr(txtJobsBatchContinue), func() {
 			subject := a.dev.Subject()
 			_ = a.dev.Printing.Resume(subject)
 			for _, j := range d.jobs {
@@ -308,7 +309,7 @@ func (a *App) printingSheet(ctx *gift.Context, st *states) gift.View {
 		}))
 	}
 
-	actions = append(actions, primary("Fertig", func() { a.dismissSheet() }).Flex(1))
+	actions = append(actions, primary(tr(txtDone), func() { a.dismissSheet() }).Flex(1))
 
 	children := []gift.View{
 		ui.HStack(
@@ -317,7 +318,7 @@ func (a *App) printingSheet(ctx *gift.Context, st *states) gift.View {
 				title(head, sizeTitle1),
 				body(sub, sizeBody),
 				ui.ProgressBar(float64(done)/float64(total)).Tint(green).Frame(geom.Unbounded(), 8),
-				muted("Der CZ-01 zieht jedes Blatt viermal durch: Gelb, Magenta, Cyan und die Schutzschicht. Bitte nicht daran ziehen.", sizeSubhead).MaxLines(3),
+				muted(tr(txtJobsBatchHint), sizeSubhead).MaxLines(3),
 			).Gap(10).Flex(1),
 		).Gap(24),
 	}
@@ -325,7 +326,7 @@ func (a *App) printingSheet(ctx *gift.Context, st *states) gift.View {
 	if problem != "" {
 		children = append(children, ui.HStack(
 			ui.Icon(outline.ExclamationCircle).Size(24).Foreground(orange),
-			body(problem+" – neues Papier und Farbband einlegen, dann weiter drucken. Kein Blatt wird doppelt gedruckt.", sizeSubhead).MaxLines(4).Flex(1),
+			body(trv(txtJobsBatchProblem, i18n.String("problem", problem)), sizeSubhead).MaxLines(4).Flex(1),
 		).Gap(12).Padding(14).Background(notice).CornerRadius(14))
 	}
 

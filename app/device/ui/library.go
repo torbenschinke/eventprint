@@ -11,9 +11,11 @@ import (
 	"github.com/worldiety/gift/geom"
 	"github.com/worldiety/gift/icon/outline"
 	"github.com/worldiety/gift/ui"
+	"github.com/worldiety/i18n"
 
 	"github.com/torbenschinke/eventprint/app/device"
 	"github.com/torbenschinke/eventprint/app/photo"
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 	"github.com/torbenschinke/eventprint/pkg/xgift"
 )
 
@@ -126,7 +128,7 @@ func (a *App) librarySidebar(ctx *gift.Context, st *states) gift.View {
 			font = boldFont
 		}
 
-		r := capsule(pick(44, 40))
+		r := float32(controlHeight / 2)
 		style := ui.ButtonStyle{Background: face, Border: noBorder, CornerRadius: r}
 
 		return ui.Button(ui.HStack(
@@ -151,9 +153,9 @@ func (a *App) librarySidebar(ctx *gift.Context, st *states) gift.View {
 	local := source == ""
 	items := []gift.View{
 		ui.HStack(
-			iconButton(outline.Home, "Home", ui.ColorAccent, func() { a.home() }),
+			iconButton(outline.Home, tr(txtHome), ui.ColorAccent, func() { a.home() }),
 			fill(),
-			iconButton(outline.List, "Aufträge", ui.ColorAccent, func() { a.open(appJobs) }),
+			iconButton(outline.List, tr(txtLibJobs), ui.ColorAccent, func() { a.open(appJobs) }),
 		).Align(geom.Center),
 	}
 
@@ -161,24 +163,24 @@ func (a *App) librarySidebar(ctx *gift.Context, st *states) gift.View {
 		// Auf kleinen Panels steht der Titel zwischen den Knöpfen, statt eine
 		// eigene Zeile zu kosten.
 		items[0] = ui.HStack(
-			iconButton(outline.Home, "Home", ui.ColorAccent, func() { a.home() }),
-			title("Fotos", sizeTitle3).Flex(1).PaddingInsets(geom.Insets{Left: 6}),
-			iconButton(outline.List, "Aufträge", ui.ColorAccent, func() { a.open(appJobs) }),
+			iconButton(outline.Home, tr(txtHome), ui.ColorAccent, func() { a.home() }),
+			title(tr(txtLibPhotos), sizeTitle3).Flex(1).PaddingInsets(geom.Insets{Left: 6}),
+			iconButton(outline.List, tr(txtLibJobs), ui.ColorAccent, func() { a.open(appJobs) }),
 		).Align(geom.Center)
 	} else {
-		items = append(items, title("Fotos", sizeTitle1).PaddingInsets(geom.Insets{Left: 8, Bottom: 6}))
+		items = append(items, title(tr(txtLibPhotos), sizeTitle1).PaddingInsets(geom.Insets{Left: 8, Bottom: 6}))
 	}
 
 	items = append(items,
-		muted("MEDIATHEK", sizeFootnote).PaddingInsets(geom.Insets{Left: 12, Top: 4}),
-		row("Eingang", outline.Inbox, count(photo.ScopeInbox), local && scope == photo.ScopeInbox, func() { a.openLibrary(photo.ScopeInbox, "") }),
-		row("Alle Fotos", outline.Grid, count(photo.ScopeAll), local && scope == photo.ScopeAll, func() { a.openLibrary(photo.ScopeAll, "") }),
-		row("Favoriten", outline.Heart, count(photo.ScopeFavorites), local && scope == photo.ScopeFavorites, func() { a.openLibrary(photo.ScopeFavorites, "") }),
-		row("Gedruckt", outline.Printer, count(photo.ScopePrinted), local && scope == photo.ScopePrinted, func() { a.openLibrary(photo.ScopePrinted, "") }),
+		muted(tr(txtLibLibrary), sizeFootnote).PaddingInsets(geom.Insets{Left: 12, Top: 4}),
+		row(tr(txtLibInbox), outline.Inbox, count(photo.ScopeInbox), local && scope == photo.ScopeInbox, func() { a.openLibrary(photo.ScopeInbox, "") }),
+		row(tr(txtLibAll), outline.Grid, count(photo.ScopeAll), local && scope == photo.ScopeAll, func() { a.openLibrary(photo.ScopeAll, "") }),
+		row(tr(txtLibFavorites), outline.Heart, count(photo.ScopeFavorites), local && scope == photo.ScopeFavorites, func() { a.openLibrary(photo.ScopeFavorites, "") }),
+		row(tr(txtLibPrinted), outline.Printer, count(photo.ScopePrinted), local && scope == photo.ScopePrinted, func() { a.openLibrary(photo.ScopePrinted, "") }),
 	)
 
 	if len(d.events) > 0 {
-		items = append(items, muted("FEIERN", sizeFootnote).PaddingInsets(geom.Insets{Left: 12, Top: pick(14, 8)}))
+		items = append(items, muted(tr(txtLibEvents), sizeFootnote).PaddingInsets(geom.Insets{Left: 12, Top: pick(14, 8)}))
 		for _, e := range d.events {
 			items = append(items, row(e.Title, outline.WandMagicSparkles, eventLabel(e, d.events),
 				local && scope == photo.ScopeEvent && event == e.ID, func() {
@@ -189,9 +191,9 @@ func (a *App) librarySidebar(ctx *gift.Context, st *states) gift.View {
 	}
 
 	items = append(items,
-		muted("QUELLEN", sizeFootnote).PaddingInsets(geom.Insets{Left: 12, Top: pick(14, 8)}),
+		muted(tr(txtLibSources), sizeFootnote).PaddingInsets(geom.Insets{Left: 12, Top: pick(14, 8)}),
 		row("NAS", outline.Server, "", source == sourceNAS, func() { a.openLibrary(scope, sourceNAS) }),
-		row("USB-Stick", outline.ArchiveArrowDown, "", source == sourceUSB, func() { a.openLibrary(scope, sourceUSB) }),
+		row(tr(txtLibUSB), outline.ArchiveArrowDown, "", source == sourceUSB, func() { a.openLibrary(scope, sourceUSB) }),
 	)
 
 	// Die Seitenleiste schwebt als eigene Fläche mit Abstand zum Rand, wie
@@ -211,14 +213,14 @@ func (a *App) librarySidebar(ctx *gift.Context, st *states) gift.View {
 // Jahreszahl dazu.
 func eventLabel(e device.Event, all []device.Event) string {
 	at := e.StartedAt.Local()
-	label := at.Format("02.01.")
+	label := dayMonth(at)
 	if at.Year() != time.Now().Year() {
-		label = at.Format("02.01.06")
+		label = dayMonthYear(at)
 	}
 
 	for _, o := range all {
 		if o.ID != e.ID && o.Title == e.Title && o.StartedAt.Local().YearDay() == at.YearDay() && o.StartedAt.Local().Year() == at.Year() {
-			return at.Format("02.01. 15:04")
+			return dayMonth(at) + " " + clock(at)
 		}
 	}
 
@@ -321,15 +323,15 @@ func locationKey(items []photo.Location) string {
 func scopeTitle(scope photo.Scope) (string, string) {
 	switch scope {
 	case photo.ScopeInbox:
-		return "Eingang", "Vom Handy und von der Kamera"
+		return tr(txtLibInbox), tr(txtLibInboxHint)
 	case photo.ScopeFavorites:
-		return "Favoriten", "Von dir markiert"
+		return tr(txtLibFavorites), tr(txtLibFavoritesHint)
 	case photo.ScopePrinted:
-		return "Gedruckt", "Schon einmal auf Papier"
+		return tr(txtLibPrinted), tr(txtLibPrintedHint)
 	case photo.ScopeEvent:
-		return "Feier", "Fotos einer Feier im Kiosk"
+		return tr(txtLibEvent), tr(txtLibEventHint)
 	default:
-		return "Alle Fotos", "Alles auf der Box"
+		return tr(txtLibAll), tr(txtLibAllHint)
 	}
 }
 
@@ -374,7 +376,7 @@ func (a *App) photoBrowser(ctx *gift.Context, st *states) gift.View {
 
 	name, hint := scopeTitle(scope)
 	if res.Err() != nil {
-		hint = res.Err().Error()
+		hint = localerr.Text(res.Err(), ui.Texts())
 	}
 
 	// Die Kopfzeile schwebt über dem Raster, das unter ihr durchläuft und
@@ -383,7 +385,7 @@ func (a *App) photoBrowser(ctx *gift.Context, st *states) gift.View {
 	header := ui.HStack(
 		ui.VStack(
 			title(name, pick(sizeTitle1, sizeTitle2)),
-			muted(fmt.Sprintf("%s · %d Fotos", hint, len(list.items)), sizeSubhead),
+			muted(hint+" · "+trn(txtNPhotos, len(list.items)), sizeSubhead),
 		).Gap(2).Flex(1),
 		a.selectAllButton(list.items),
 	).Gap(12).Align(geom.Center).PaddingInsets(geom.Insets{Top: pick(14, 8), Left: pick(32, 16), Right: pick(32, 16), Bottom: 8}).
@@ -421,19 +423,19 @@ func (a *App) photoBrowser(ctx *gift.Context, st *states) gift.View {
 func emptyHint(scope photo.Scope) string {
 	switch scope {
 	case photo.ScopeInbox:
-		return "Der Eingang ist leer. Scanne den QR-Code auf dem Home-Bildschirm mit dem Handy und sende Fotos."
+		return tr(txtLibEmptyInbox)
 	case photo.ScopeFavorites:
-		return "Noch keine Favoriten. Wähle Fotos aus und tippe auf das Herz."
+		return tr(txtLibEmptyFavorites)
 	case photo.ScopePrinted:
-		return "Noch nichts gedruckt."
+		return tr(txtLibEmptyPrinted)
 	default:
-		return "Noch keine Fotos auf der Box."
+		return tr(txtLibEmptyAll)
 	}
 }
 
 func (a *App) selectAllButton(items []photo.Location) gift.View {
 	if len(a.selected) > 0 {
-		return secondary("Auswahl aufheben", func() {
+		return secondary(tr(txtLibDeselectAll), func() {
 			a.clearSelection()
 			xgift.ShowSelection(a.gallery("photos"), nil)
 		})
@@ -443,7 +445,7 @@ func (a *App) selectAllButton(items []photo.Location) gift.View {
 		return ui.Box().Frame(1, 1)
 	}
 
-	return secondary("Alle auswählen", func() {
+	return secondary(tr(txtLibSelectAll), func() {
 		a.selected = nil
 		for _, it := range items {
 			a.selected = append(a.selected, it.Photo.ID)
@@ -461,26 +463,22 @@ func (a *App) selectionBar(st *states) gift.View {
 		return ui.Box().Frame(1, 1)
 	}
 
-	label := "1 Foto ausgewählt"
-	if n > 1 {
-		label = fmt.Sprintf("%d Fotos ausgewählt", n)
-	}
-
+	label := trn(txtNSelectedPhotos, n)
 	if compact {
-		label = fmt.Sprintf("%d ausgewählt", n)
+		label = trv(txtNSelectedShort, i18n.Int("n", n))
 	}
 
 	return floating(ui.HStack(
 		title(label, pick(sizeBody, sizeSubhead)).MaxLines(1).Flex(1),
-		iconButton(outline.Heart, "Favorit", ui.ColorAccent, func() {
+		iconButton(outline.Heart, tr(txtLibFavorite), ui.ColorAccent, func() {
 			if !a.fail(a.dev.Photos.SetFavorite(a.dev.Subject(), true, a.selected...)) {
-				a.show("Als Favorit markiert.")
+				a.show(tr(txtLibFavoriteDone))
 				a.photosChanged()
 			}
 		}),
-		iconButton(outline.ArchiveArrowDown, "Auf USB-Stick kopieren", ui.ColorAccent, func() { a.openSheet(SheetExport) }),
-		iconButton(outline.TrashBin, "Löschen", red, func() { a.openSheet(SheetConfirmDelete) }),
-		primary(pick2("Weiter zum Drucken", "Drucken"), func() { a.startStudio(slices.Clone(a.selected)) }),
+		iconButton(outline.ArchiveArrowDown, tr(txtExportTitle), ui.ColorAccent, func() { a.openSheet(SheetExport) }),
+		iconButton(outline.TrashBin, tr(txtDelete), red, func() { a.openSheet(SheetConfirmDelete) }),
+		primary(pick2(tr(txtLibPrint), tr(txtLibPrintShort)), func() { a.startStudio(slices.Clone(a.selected)) }),
 	).Gap(pick(12, 8)).Align(geom.Center).
 		PaddingInsets(geom.Insets{Left: pick(22, 14), Right: pick(12, 8), Top: pick(10, 6), Bottom: pick(10, 6)}).
 		Background(ui.ColorSurface).CornerRadius(22).

@@ -45,7 +45,7 @@ func NewCancel(ctx context.Context, mutex *sync.Mutex, repo Repository, printer 
 			}
 
 			job.State = StateFailed
-			job.Message = "Abgebrochen."
+			job.Message = jobCanceled.Get(german())
 			job.Reason = reasonCanceled
 			job.FinishedAt = time.Now()
 			err = repo.Save(job)

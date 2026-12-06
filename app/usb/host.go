@@ -2,11 +2,14 @@ package usb
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/worldiety/i18n"
+
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // host bündelt die Handgriffe am Betriebssystem, die mehrere Anwendungsfälle
@@ -21,7 +24,7 @@ type host struct {
 func (h host) drives(ctx context.Context) ([]Drive, error) {
 	out, err := run(ctx, h.runner, lsblkTimeout, "lsblk", lsblkArgs()...)
 	if err != nil {
-		return nil, fmt.Errorf("die angeschlossenen Laufwerke lassen sich nicht auflisten: %w", err)
+		return nil, localerr.Wrap(err, msgListDrives)
 	}
 
 	return parseLsblk(out)
@@ -34,7 +37,7 @@ func (h host) drives(ctx context.Context) ([]Drive, error) {
 // oder beschreiben: Was lsblk nicht als Stick durchlässt, gibt es hier nicht.
 func (h host) find(ctx context.Context, path string) (Drive, error) {
 	if strings.TrimSpace(path) == "" {
-		return Drive{}, errors.New("es wurde kein USB-Stick ausgewählt")
+		return Drive{}, localerr.New(msgNoDrive)
 	}
 
 	drives, err := h.drives(ctx)
@@ -77,17 +80,19 @@ func (h host) mount(ctx context.Context, d Drive) (string, error) {
 	}
 
 	if err == nil {
-		return "", fmt.Errorf("der USB-Stick %s wurde eingehängt, aber sein Einhängepunkt ist unbekannt: %s", d.Title(), strings.TrimSpace(string(out)))
+		return "", localerr.New(msgMountPointUnknown, i18n.String("name", d.Title()), i18n.String("output", strings.TrimSpace(string(out))))
 	}
 
 	// Ohne die polkit-Regel meldet udisks NotAuthorized. Den Hinweis braucht
 	// der Betreiber, nicht der Gast; er steht deshalb nur in der Meldung und
-	// führt direkt zur Lösung.
+	// führt direkt zur Lösung. Die Ursache folgt der Frage nach einem
+	// Leerzeichen und nicht nach einem Doppelpunkt; übersetzt zeigt die
+	// Oberfläche nur die Frage.
 	if strings.Contains(string(out), "NotAuthorized") || strings.Contains(err.Error(), "NotAuthorized") {
-		return "", fmt.Errorf("der USB-Stick %s darf nicht eingehängt werden; fehlt die polkit-Regel 51-eventprint-udisks.rules? %w", d.Title(), err)
+		return "", fmt.Errorf("%w %w", localerr.New(msgMountDenied, i18n.String("name", d.Title())), err)
 	}
 
-	return "", fmt.Errorf("der USB-Stick %s lässt sich nicht einhängen: %w", d.Title(), err)
+	return "", localerr.Wrap(err, msgMountFailed, i18n.String("name", d.Title()))
 }
 
 // exists prüft, ob ein Pfad vorhanden ist.

@@ -17,6 +17,7 @@ import (
 	cfgdevice "github.com/torbenschinke/eventprint/app/device/cfg"
 	"github.com/torbenschinke/eventprint/app/photo"
 	"github.com/torbenschinke/eventprint/app/printing"
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 	"github.com/torbenschinke/eventprint/pkg/xgift"
 )
 
@@ -130,33 +131,37 @@ func New(dev *cfgdevice.Device) *App {
 // Kiosk ergänzt cfg um alles, was eventprint im Kiosk zeigt: den
 // Home-Bildschirm, die Apps, die Statusleiste, das Kontrollzentrum, die
 // Seiten der Einstellungen und die Dialoge.
+//
+// Die Titel bekommt der Kiosk nur hier, einmal. Sie sind deshalb Griffe auf
+// die Texte (siehe text_app.go), die der Kiosk bei jedem Aufbau in der
+// Sprache des Geräts nachschlägt, und keine fertigen Wörter.
 func (a *App) Kiosk(cfg kiosk.Config) kiosk.Config {
 	cfg.Home = func(ctx *gift.Context, k *kiosk.Kiosk) gift.View { return a.homeScreen(ctx, a.st) }
 	cfg.Wallpaper = func(ctx *gift.Context, k *kiosk.Kiosk) gift.View { return a.wallpaper(ctx, a.st) }
 	cfg.Apps = []kiosk.App{
-		appLibrary: {Title: "Fotos", Icon: outline.Image, Tint: ui.RGB(0xE8, 0x59, 0x0C), View: a.appView(ui.ColorSurface, a.library)},
-		appStudio:  {Title: "Drucken", Icon: outline.Printer, Tint: blue, View: a.appView(ui.ColorClear, a.studioScreen)},
-		appJobs:    {Title: "Aufträge", Icon: outline.List, Tint: green, View: a.appView(ui.ColorBackground, a.jobsScreen)},
-		appParty:   {Title: "Feier", Hidden: true, Dark: true, View: a.appView(kioskBg, a.partyScreen)},
+		appLibrary: {Title: txtAppPhotos.String(), Icon: outline.Image, Tint: ui.RGB(0xE8, 0x59, 0x0C), View: a.appView(ui.ColorSurface, a.library)},
+		appStudio:  {Title: txtAppPrint.String(), Icon: outline.Printer, Tint: blue, View: a.appView(ui.ColorClear, a.studioScreen)},
+		appJobs:    {Title: txtAppJobs.String(), Icon: outline.List, Tint: green, View: a.appView(ui.ColorBackground, a.jobsScreen)},
+		appParty:   {Title: txtAppParty.String(), Hidden: true, Dark: true, View: a.appView(kioskBg, a.partyScreen)},
 	}
 	cfg.Status = a.statusItems
 	cfg.Controls = []kiosk.Control{
-		{Title: "Feier starten", Icon: outline.WandMagicSparkles, Tint: pink, Action: func(k *kiosk.Kiosk) {
+		{Title: txtAppStartParty.String(), Icon: outline.WandMagicSparkles, Tint: pink, Action: func(k *kiosk.Kiosk) {
 			k.ShowControlCenter(false)
 			a.openSheet(SheetKioskStart)
 		}},
 		// Im geführten Zugriff, hinter der Betreuer-PIN: Papier, Aufträge
 		// und USB-Stick, ohne die Feier zu beenden.
-		{Title: "Betreuung", Icon: outline.Users, Tint: amber, Guided: true, Action: func(*kiosk.Kiosk) {
+		{Title: txtAppOperator.String(), Icon: outline.Users, Tint: amber, Guided: true, Action: func(*kiosk.Kiosk) {
 			a.openSheet(SheetOperator)
 		}},
 	}
 	cfg.Pages = []kiosk.Page{
-		pagePrinter: {Title: "Drucker & Papier", Icon: outline.Printer, Tint: grey, View: a.page(a.printerSettings)},
-		pageUpload:  {Title: "Handy-Upload", Icon: outline.MobilePhone, Tint: green, View: a.page(a.uploadSettings)},
-		pageSources: {Title: "Konten & Quellen", Icon: outline.CloudArrowUp, Tint: purple, View: a.page(a.sourceSettings)},
-		pageParty:   {Title: "Kiosk-Modus", Icon: outline.WandMagicSparkles, Tint: pink, View: a.page(a.kioskSettings)},
-		pageStorage: {Title: "Speicher & USB", Icon: outline.ArchiveArrowDown, Tint: grey, View: a.page(func(ctx *gift.Context, st *states, s device.Settings, _ func(func(*device.Settings))) gift.View {
+		pagePrinter: {Title: txtAppPagePrinter.String(), Icon: outline.Printer, Tint: grey, View: a.page(a.printerSettings)},
+		pageUpload:  {Title: txtAppPageUpload.String(), Icon: outline.MobilePhone, Tint: green, View: a.page(a.uploadSettings)},
+		pageSources: {Title: txtAppPageSources.String(), Icon: outline.CloudArrowUp, Tint: purple, View: a.page(a.sourceSettings)},
+		pageParty:   {Title: txtAppPageParty.String(), Icon: outline.WandMagicSparkles, Tint: pink, View: a.page(a.kioskSettings)},
+		pageStorage: {Title: txtAppPageStorage.String(), Icon: outline.ArchiveArrowDown, Tint: grey, View: a.page(func(ctx *gift.Context, st *states, s device.Settings, _ func(func(*device.Settings))) gift.View {
 			return a.storageSettings(ctx, st, s)
 		})},
 	}
@@ -315,7 +320,7 @@ func (a *App) fail(err error) bool {
 	}
 
 	slog.Error("ui action failed", "err", err)
-	a.show(err.Error())
+	a.show(localerr.Text(err, ui.Texts()))
 
 	return true
 }
@@ -338,7 +343,7 @@ func (a *App) toast(ctx *gift.Context, st *states) gift.View {
 	return floating(ui.Button(
 		ui.HStack(
 			ui.Text(msg).FontSize(sizeSubhead).Foreground(white).MaxLines(3).Flex(1),
-			ui.Text("OK").FontSize(sizeSubhead).Font(boldFont).Foreground(amber),
+			ui.Text(tr(txtAppOK)).FontSize(sizeSubhead).Font(boldFont).Foreground(amber),
 		).Gap(16).Align(geom.Center),
 		func() { st.message.Set("") },
 	).

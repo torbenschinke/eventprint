@@ -93,6 +93,9 @@ func newBoxSized(t *testing.T, size geom.Size, opt func(*cfgdevice.Options), see
 	k, err := kiosk.New(face.Kiosk(kiosk.Config{
 		Name: "eventprint", Language: language.German,
 		System: system.Simulated(0), DataDir: dir + "/kiosk",
+		// Die Einrichtung beim ersten Start prüft gift; hier ist die Box
+		// eingerichtet.
+		Setup: kiosk.Setup{Off: true},
 	}))
 	if err != nil {
 		t.Fatal(err)

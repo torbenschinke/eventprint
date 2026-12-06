@@ -2,11 +2,13 @@ package wifi
 
 import (
 	"context"
-	"errors"
-	"fmt"
+	"strconv"
 	"strings"
 
+	"github.com/worldiety/i18n"
 	"go.wdy.de/nago/application/permission"
+
+	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
 // Connect verbindet die Fotobox mit einem Funknetz.
@@ -24,8 +26,12 @@ type WrongPasswordError struct {
 	SSID string
 }
 
-func (e WrongPasswordError) Error() string {
-	return "das Kennwort für " + e.SSID + " wurde nicht angenommen"
+func (e WrongPasswordError) Error() string { return e.Unwrap().Error() }
+
+// Unwrap liefert den Satz als übersetzbaren Fehler. So findet localerr.Text
+// ihn und zeigt ihn in der Sprache des Geräts.
+func (e WrongPasswordError) Unwrap() error {
+	return localerr.New(msgWrongPassword, i18n.String("ssid", e.SSID))
 }
 
 // NewConnect bindet den Verbindungsaufbau an NetworkManager.
@@ -41,7 +47,7 @@ func NewConnect() Connect {
 		}
 
 		if strings.TrimSpace(ssid) == "" {
-			return errors.New("ohne Netzname kann keine Verbindung aufgebaut werden")
+			return localerr.New(msgNoSSID)
 		}
 
 		args := []string{"device", "wifi", "connect", ssid}
@@ -61,7 +67,7 @@ func NewConnect() Connect {
 			return WrongPasswordError{SSID: ssid}
 		}
 
-		return fmt.Errorf("Verbindung mit %q fehlgeschlagen: %w", ssid, err)
+		return localerr.Wrap(err, msgConnectFailed, i18n.String("ssid", strconv.Quote(ssid)))
 	}
 }
 
