@@ -1,702 +1,539 @@
-# eventprint – Fotodrucker für zuhause, Fotobox für Feiern
+# eventprint
 
-Ein Raspberry Pi mit Touchscreen und einem Citizen CZ-01 (10 × 15 cm,
-Thermosublimation). Nach dem Einschalten ist er ein **Heimdrucker**, der sich
-wie ein Tablet bedienen lässt. Für eine Feier lässt er sich in den **Kiosk**
-versetzen; dort bedienen ihn Gäste, bis er das nächste Mal eingeschaltet wird.
+A photo printer for the home and a photo booth for parties.
 
-Die Oberfläche zeichnet [gift](https://github.com/worldiety/gift) direkt auf
-die GPU, ohne Browser. Die Einrichtung des Druckers ist getrennt dokumentiert:
-**[DRUCKER.md](DRUCKER.md)**.
+eventprint runs on a Raspberry Pi with a touchscreen and a Citizen CZ-01 (10 × 15 cm, dye
+sublimation). After power-on it is a **home printer** that works like a tablet. For a party it
+switches into the **kiosk**, where guests use it until the next power-on.
 
----
+The UI is drawn by [gift](https://github.com/worldiety/gift) directly on the GPU, without a
+browser. Its frame is gift's kiosk (package `kiosk`): status bar, Control Center, home screen,
+dock and settings, laid out like iPadOS. The box speaks German and English, the frame and
+eventprint's own screens alike. Printer setup is documented in [DRUCKER.md](DRUCKER.md)
+(German).
 
-## Was das Gerät kann
+## Features
 
-**Im Heimbetrieb**
+### Home mode
 
-* **Rahmen wie iPadOS** aus dem Kiosk von gift: Statusleiste mit Uhrzeit,
-  Papier, Upload-Dienst und Netz; das Kontrollzentrum zum Herunterziehen von
-  der Uhrzeit (WLAN, Dunkelmodus, Helligkeit, Feier starten); ein Dock mit
-  Fotos, Drucken, Aufträgen und Einstellungen. Eine App wächst aus ihrem
-  Symbol und geht mit dem Balken am unteren Rand zurück.
-* **Home-Bildschirm** mit Eingang, Druckerstand, QR-Code zum Senden vom Handy
-  und dem Start in den Kiosk.
-* **Eingang:** Fotos vom Handy (per QR-Code, mehrere auf einmal) und von der
-  Kamera landen hier und werden **nicht** von allein gedruckt.
-* **Fotos:** Mediathek mit Eingang, allen Fotos, Favoriten, Gedrucktem und den
-  Fotos vergangener Feiern, als Ziegelreihen im Seitenverhältnis der Fotos,
-  mit Mehrfachauswahl.
-* **Quellen:** NAS im Heimnetz per SMB, etwa eine Synology DiskStation
-  (Ordner durchsuchen, Vorschaubilder vom NAS, Übernahme der Originale), und
-  USB-Stick.
-* **Druck-Studio** mit echter Vorschau aus dem Renderer des Druckers:
+- **Frame:** status bar with time, paper, upload service and network; Control Center pulled
+  down from the top (Wi-Fi, dark mode, brightness, start a party); a dock with Fotos, Drucken,
+  Aufträge and Einstellungen.
+- **Home screen** with the inbox, printer status, a QR code for sending from a phone, and the
+  entry into the kiosk. Photos from a phone (several at once) and from the camera land in the
+  inbox and are **not** printed automatically.
+- **Library (Fotos):** inbox, all photos, favourites, printed photos and past parties, in
+  justified rows that keep each photo's aspect ratio, with multiple selection.
+- **Sources:** a NAS over SMB (such as a Synology DiskStation) and USB sticks.
+- **Print studio** with a true preview from the printer's own renderer; all formats share the
+  one 10 × 15 paper:
 
-  | | |
-  |---|---|
-  | Format | Einzelbild, Quadrat, zwei Bilder, Fotostreifen, Passfotos in echter Größe (35 × 45 mm), Collage |
-  | Design | randlos, Passepartout (1 cm), Polaroid, Film, Galerie – in Weiß, Creme oder Schwarz |
-  | Bild | Farbanmutung (Original, Schwarzweiß, warm, kühl, Vintage), Ausschnitt auf Gesichter |
-  | Text | Beschriftung im Polaroidsteg, drei Schriften, Datumsstempel |
-  | Druck | Anzahl, Oberfläche glänzend oder matt |
+  | Group  | Options |
+  |--------|---------|
+  | Format | single, square, two photos, photo strip, passport photos at real size (35 × 45 mm), collage |
+  | Design | borderless, passe-partout (5 mm, 7.5 mm or 1 cm), Polaroid, film, gallery; frame in white, cream or black |
+  | Image  | colour look (original, black and white, warm, cool, vintage), crop on faces |
+  | Text   | caption in the Polaroid strip, three fonts, date stamp |
+  | Print  | number of copies, glossy or matte finish |
 
-  Alle Formate teilen sich das eine 10×15-Papier.
-* **Aufträge** mit Druckerzustand, Wiederholen, Abbrechen, Freigabe nach dem
-  Papierwechsel und einem selbst gezählten Papiervorrat.
-* **Einstellungen** wie auf einem Tablet, die des Geräts aus dem Kiosk von
-  gift (WLAN, Ethernet, Anzeige mit Erscheinungsbild und Glas, Allgemein,
-  Code) und die von eventprint: Drucker & Papier, Handy-Upload, Konten &
-  Quellen, Kiosk-Modus, Speicher & USB.
-* **Weitergabe:** Fotos einer Feier, eine Auswahl oder alle auf einen
-  USB-Stick kopieren.
-* **HEIC** von iPhones, sofern libheif installiert ist.
+- **Jobs (Aufträge)** with printer state, retry, cancel, resume after a paper change, and a
+  paper counter the device keeps itself.
+- **Sharing** of a party, a selection or everything to a USB stick; **HEIC** from iPhones if
+  libheif is installed.
 
-**Im Kiosk**
+### Kiosk (party) mode
 
-* Dunkler Bildschirm in der Farbe der Feier mit QR-Code und den Fotos dieser
-  Feier – nur dieser, im geführten Zugriff des Kiosks: kein Dock, keine
-  Einstellungen, die Mediathek ist nicht erreichbar.
-* Ein Tipp auf ein Foto: Layout wählen (formatfüllend, Passepartout,
-  Polaroid), Anzahl bis zur eingestellten Grenze, drucken.
-* Fotos vom Handy und von der Kamera werden je nach Einstellung sofort
-  gedruckt.
-* Findet der automatische Polaroid-Ausschnitt mehr Gesichter, als ins
-  Polaroid passen, wird das Blatt zum Passepartout mit 1 cm Rand, statt
-  Gesichter abzuschneiden.
-* Das Kontrollzentrum lässt sich auch im Kiosk herunterziehen, zeigt dort
-  aber nur **Betreuung** und **Feier beenden**, beide hinter der
-  Betreuer-PIN. Die Betreuung gibt den Drucker frei, meldet Papier und
-  kopiert Fotos auf USB, ohne die Feier zu beenden. Sonst endet der Kiosk mit
-  dem nächsten Einschalten.
+- A dark screen in the party's colour with a QR code and the photos of this party only, in
+  the kiosk's guided access: no dock, no settings, no library.
+- Tap a photo, choose a layout (full frame, passe-partout, Polaroid) and up to the configured
+  number of copies, print. Photos from phones and the camera are printed at once, depending on
+  the settings; by default a camera capture is printed as a Polaroid.
+- If the automatic Polaroid crop finds more faces than fit the Polaroid window, the sheet
+  becomes a passe-partout with a 1 cm border instead of cutting faces off; the preview shows it.
+- The Control Center offers only **Betreuung** (operator) and **Feier beenden** (end party),
+  both behind the operator PIN. Betreuung resumes the printer, reports paper and copies photos
+  to USB without ending the party. Otherwise the kiosk ends at the next power-on.
 
-## Schnellstart
+## Quick start on a desktop
 
-Am Schreibtisch, ohne Drucker (Testbetrieb) und ohne OpenCV:
+Without a printer (test mode) and without OpenCV:
 
 ```bash
-go run -tags nofacecrop ./cmd/gift-app -window
+go run -tags nofacecrop ./cmd/gift-app -window                # 1280 × 720
+go run -tags nofacecrop ./cmd/gift-app -window -size 800x480  # another size
 ```
 
-Die Daten liegen dann unter `~/.local/share/eventprint`. Bilder, die man in
-dessen Unterordner `camera/` legt, kommen an wie Aufnahmen einer Kamera.
-`-tags giftauto` schaltet zusätzlich die Automatisierungsschnittstelle von
-gift auf `127.0.0.1:7391` ein (Screenshots, Eingaben) – nie für das Gerät
-bauen.
+Data goes to `~/.local/share/eventprint`; images placed in its `camera/` subdirectory arrive as
+if a camera took them. `-tags giftauto` also enables gift's automation interface on
+`127.0.0.1:7391` (screenshots, input); never build the device with it.
 
-## Bauen und prüfen
+## Build and verify
 
 ```bash
 ./scripts/build.sh
 ```
 
-Das ist die vollständige Schleife und die einzige, deren Reihenfolge feststeht:
+The full loop, in a fixed order:
 
 ```
-go build  ->  go test | speclink evidence  ->  speclink verify  ->  speclink generate
+go build  ->  go vet  ->  go test | speclink evidence  ->  speclink verify  ->  speclink generate
 ```
 
-Der Nachweis läuft **vor** der Prüfung, weil `speclink verify` wissen will,
-welche Tests tatsächlich durchgelaufen sind. Umgekehrt prüfte es einen Nachweis
-von gestern. Am Ende stehen die Binärdateien in `dist/` und die abgeleitete
-Spezifikation in [SPECIFICATION.md](SPECIFICATION.md).
+Evidence comes **before** verification because `speclink verify` needs to know which tests ran
+in this run (hence also `go test -count=1`). Binaries end up in `dist/`, the derived
+specification in [SPECIFICATION.md](SPECIFICATION.md); speclink is installed into `.tools/bin`
+in the version `go.mod` names. `gift-app` needs cgo and OpenCV, `photoupld` does not, so for a
+foreign architecture `gift-app` is skipped rather than built into a binary that would not start.
 
-| Variable | Wirkung |
-|---|---|
-| `FACECROP=0` | ohne Gesichtserkennung bauen, also ohne OpenCV und gocv |
-| `SKIP_TESTS=1` | nur bauen; die Spezifikation entsteht dann nicht |
-| `TARGETS` | z. B. `"linux/arm64 linux/amd64"` |
+| Variable       | Effect |
+|----------------|--------|
+| `FACECROP=0`   | build without face detection, i.e. without OpenCV and gocv |
+| `SKIP_TESTS=1` | build only; no specification is generated |
+| `TARGETS`      | space-separated `os/arch` list, e.g. `"linux/arm64 linux/amd64"` |
 
-`gift-app` braucht cgo und OpenCV, `photoupld` nicht. Für eine fremde
-Architektur wird `gift-app` deshalb übersprungen statt in einer Binärdatei zu
-enden, die auf dem Zielgerät nicht startet.
+### Requirements and speclink
 
-### speclink
+Requirements are Go source in `requirements/` (functional ones in `requirements/fun/`,
+decisions in `requirements/dec/`), their source documents in `requirements/_sources/`. Every
+use case names its requirement in a `*.annotation.go` file beside it, and every test ends with
+`spec.Verified(t, …)`. `speclink.json` selects the profile `go_nago_ddd1`. Four measures must
+all reach 100 %, or the build fails:
 
-Die Anforderungen liegen als Go-Quelltext in `requirements/`, die
-Quelldokumente darunter in `requirements/_sources/`. Jeder Anwendungsfall nennt
-in einer `*.annotation.go` neben sich die Anforderung, für die er geschrieben
-wurde; jeder Test endet mit `spec.Verified(t, …)`. Vier Zahlen müssen alle 100 %
-erreichen, sonst schlägt der Bau fehl:
+| Measure   | Question |
+|-----------|----------|
+| accounted | Has every segment of the source documents become a requirement? |
+| bound     | Does every use case name a requirement? |
+| covered   | Is every requirement implemented by a use case? |
+| verified  | Has a test shown that the code does what the requirement asks? |
 
-```
-15 source segments (100% accounted), 30 constructs (100% bound),
-15 normative requirements (100% covered, 100% verified), 0 findings
-```
+`speclink.lock` belongs in the repository: it records which test verified which requirement,
+when, and in which wording. When a requirement is reworded, its evidence expires.
 
-*accounted* fragt, ob jeder Abschnitt der Quelldokumente zu einer Anforderung
-geworden ist. *bound* fragt, ob jeder Anwendungsfall eine Anforderung nennt.
-*covered* fragt die Gegenrichtung. *verified* ist die einzige, die danach
-fragt, ob überhaupt etwas gezeigt hat, dass der Quelltext tut, was die
-Anforderung verlangt.
+## Installation on a Raspberry Pi
 
-`speclink.lock` gehört ins Repository: Darin steht, welcher Test welche
-Anforderung wann gezeigt hat und in welchem Wortlaut. Wird eine Anforderung
-umformuliert, verfällt der Nachweis und muss neu erbracht werden.
-
-## Installation auf einem Raspberry Pi
-
-Eingerichtet und aktuell gehalten wird die Box vom
-[kiosk-installer von gift](https://gift.dev/docs/concepts/kiosks/#installation-and-updates).
-Auf einem frischen Raspberry Pi OS (Debian 13) mit Go:
+The box is installed and kept up to date by the
+[kiosk installer of gift](https://gift.dev/docs/concepts/kiosks/#installation-and-updates)
+(`cmd/kiosk-installer`). On a fresh Raspberry Pi OS (Debian 13):
 
 ```bash
 sudo apt install golang-go
 sudo go run github.com/worldiety/gift/cmd/kiosk-installer@latest github.com/torbenschinke/eventprint/cmd/gift-app install
 ```
 
-Der Installer liest [`cmd/gift-app/install.yml`](cmd/gift-app/install.yml):
-Er installiert die Pakete von dort, klont das Repository, baut `gift-app`,
-führt [`deploy/setup.sh`](deploy/setup.sh) aus, macht eventprint zum Kiosk
-der Box anstelle des Desktops und startet neu. `deploy/setup.sh` richtet ein,
-was eventprint darüber hinaus braucht: die Kamera-Regeln, das dauerhafte
-Journal, die Anzeige und die Druckerwarteschlange, sobald ein Drucker am USB
-hängt.
+The installer reads [`cmd/gift-app/install.yml`](cmd/gift-app/install.yml): it installs the
+packages listed there, clones the repository, builds `gift-app`, runs
+[`deploy/setup.sh`](deploy/setup.sh), makes eventprint the kiosk of the box in place of the
+desktop, and restarts. `deploy/setup.sh` adds the data directory, the TV mirroring script,
+camera rules, a persistent journal, and the CUPS queue once a printer is on USB.
 
-Danach liegen dort:
-
-| Ort | Inhalt |
+| Path or unit | Content |
 |---|---|
-| `/usr/local/bin/eventprint` | die Fotobox |
-| `/var/lib/eventprint` | Daten: Fotos, Druckaufträge, Archiv der Originale |
-| `/etc/default/eventprint` | Einstellungen dieser Box, von Hand änderbar |
-| `eventprint-kiosk.service` | die Kiosk-Sitzung: labwc mit eventprint, als root |
-| `gift-kiosk-installer.service` | holt bei jedem Start den aktuellen Stand |
+| `/usr/local/bin/eventprint` | the program |
+| `/var/lib/eventprint` | data: photos, print jobs, archive of originals, settings |
+| `/run/eventprint` | kiosk state; survives a program restart, not a reboot |
+| `/etc/default/eventprint` | settings of this box, editable by hand |
+| `/usr/local/bin/eventprint-displays` | TV mirroring, from `deploy/displays.sh` |
+| `/var/lib/gift-kiosk-installer/src` | the box's checkout of the repository |
+| `/etc/gift-kiosk-installer/installer.yml` | the package and branch the box follows |
+| `eventprint-kiosk.service` | the kiosk session: labwc with eventprint, as root on tty1 |
+| `gift-kiosk-installer.service` | fetches and builds the current revision at every start |
 
-Was nur diese Box betrifft und nicht ins Repository gehört, die
-Druckerwarteschlange, der Upload-Token, das NAS, steht in
-`/etc/default/eventprint`; eventprint liest die Datei bei jedem Start.
-`deploy/setup.sh` legt sie mit allen Schlüsseln als Kommentar an und trägt
-den Drucker ein, sobald seine Warteschlange steht. `sudo gift-kiosk-installer
-status` zeigt, was installiert ist, `sudo gift-kiosk-installer uninstall`
-macht die Box wieder zum Desktop.
-
-Eine Box mit der früheren Einrichtung (`scripts/install.sh`) stellt derselbe
-Befehl um: `deploy/setup.sh` entfernt die alten Units und holt die
-lightdm-Einstellung von vorher zurück. Die Daten unter `/var/lib/eventprint`
-und `/etc/default/eventprint` bleiben.
-
-Die Gesichtserkennung braucht OpenCV, gegen das gocv übersetzt; die Fassung
-von Debian 13 ist älter als die, für die gocv geschrieben ist. Scheitert der
-Bau daran, setzt man in `install.yml` `build: {tags: [nofacecrop]}`. Die
-Fotobox läuft dann ohne Gesichtserkennung; der Bildausschnitt ist durchgehend
-mittig, also genau das Verhalten, das auch die Erkennung ohne Treffer zeigt.
-
-### Aktuell bleiben
-
-Bei jedem Start zeigt die Box ihr Hintergrundbild, während
-`gift-kiosk-installer.service` den Stand von `origin/master` holt. Hat sich
-nichts geändert, startet eventprint sofort; sonst baut der Installer neu,
-führt `deploy/setup.sh` aus und startet dann den neuen Stand.
-
-* **eventprint startet immer.** Kein Netz auf einer Feier ist der Normalfall,
-  kein Fehlerfall: Ein gescheitertes Update lässt den installierten Stand
-  stehen, und der nächste Start versucht es wieder.
-* **Es bleibt immer eine lauffähige Binärdatei da.** Gebaut wird neben dem
-  laufenden Stand und erst nach Erfolg getauscht.
-
-Geprüft wird beim Hochfahren nicht. Ein roter Testlauf um 18 Uhr auf einem
-Raspberry Pi stünde niemandem zur Verfügung, und die Feier begänne trotzdem.
-Dafür ist `scripts/build.sh` da.
-
-Die Arbeitskopie der Box liegt unter `/var/lib/gift-kiosk-installer/src` und
-ist ein Abbild des Repositories: Der Installer setzt sie mit
-`git reset --hard` auf den Stand der Gegenseite.
-
-## Einrichten
-
-Alles lässt sich am Gerät unter **Einstellungen** einrichten. Was man nicht
-auf einem Touchscreen tippen möchte – Tokens und Zugangsdaten –, steht besser
-in `/etc/default/eventprint`; die Werte gelten als Vorbelegung, solange in den
-Einstellungen nichts steht.
-
-| Variable | Bedeutung |
-|---|---|
-| `EVENTPRINT_PRINTER` | CUPS-Warteschlange, z. B. `CZ01`; leer = Testbetrieb |
-| `EVENTPRINT_RELAY_URL` | Basis-URL des Upload-Dienstes `photoupld` |
-| `EVENTPRINT_RELAY_TOKEN` | Zugangstoken der Box beim Upload-Dienst |
-| `EVENTPRINT_NAS_HOST` | NAS: Name oder Adresse, auch `smb://diskstation/photo` |
-| `EVENTPRINT_NAS_USER`, `EVENTPRINT_NAS_PASSWORD` | NAS: Anmeldung |
-| `EVENTPRINT_NAS_SHARE` | NAS: Freigabe, z. B. `photo` |
-| `EVENTPRINT_CAMERA_DIR` | Tethering-Ordner; `off` schaltet die Kamera ab |
-| `EVENTPRINT_PRIMARY_OUTPUT` | Ausgang des Touchscreens, falls die Wahl daneben liegt, z. B. `HDMI-1` |
-| `EVENTPRINT_DATA_DIR`, `EVENTPRINT_RUNTIME_DIR` | setzt `install.yml` auf `/var/lib/eventprint` und `/run/eventprint` |
-
-### Drucker
-
-**Einstellungen → Drucker & Papier.** Die Warteschlange wird aus `lpstat -a`
-angeboten. Solange keine gewählt ist, läuft das Gerät im Testbetrieb: Aufträge
-durchlaufen alles einschließlich Rendering, das Ergebnis wird verworfen.
-Dort stehen auch die Druckgeschwindigkeit und der Papiervorrat; nach dem
-Einlegen eines neuen Sets tippt man **Neues Set eingelegt**.
-
-### Wenn der Drucker steht
-
-Bei leerem Papier oder Farbband und bei einer abgerissenen USB-Verbindung
-beendet sich das Gutenprint-Backend mit Status 4 („stop printer“), und CUPS
-**hält die Warteschlange an**. Das Gerät gibt sie selbst wieder frei, erst
-nach 15 Sekunden, dann mit wachsendem Abstand. Direkt nach dem Papierwechsel
-tippt man im Druckdialog **Eingelegt – weiter drucken** oder unter
-**Aufträge** auf **Drucker freigeben**. Kein Blatt wird dabei doppelt
-gedruckt.
-
-### Upload vom Handy
-
-`photoupld` ist ein kleiner Nago-Dienst im Internet; das Gerät selbst bleibt
-von außen unerreichbar und fragt ihn regelmäßig ab.
-
-**Dienst einrichten** (einmal, durch den Betreiber):
-
-1. `go run ./cmd/photoupld` auf dem öffentlichen Server starten.
-2. Als `admin@localhost` anmelden und unter **Einstellungen → Foto-Upload** die
-   öffentliche Basis-URL eintragen.
-3. Einen Mailserver (SMTP) im Admin-Center hinterlegen. Über ihn gehen die
-   Kopplungscodes hinaus.
-
-**Box koppeln** (durch jeden registrierten Nutzer, für beliebig viele Boxen):
-
-1. An der Box **Einstellungen → Handy-Upload**, die Adresse des Dienstes und
-   die eigene Mailadresse eintragen, **Code per Mail anfordern**.
-2. Den sechsstelligen Code aus der Mail auf dem Ziffernfeld eintippen. Er
-   gilt 30 Minuten; nach fünf falschen Versuchen ist er verbraucht.
-3. Fertig: Dienst und Box tauschen das Zugangstoken selbst aus. Es trägt die
-   Rolle **Fotobox-Relay**, heißt in der Verwaltung „Fotobox „…““ nach dem
-   Titel der Feier und lässt sich dort löschen. Der Nutzer bekommt eine Mail,
-   dass eine Box gekoppelt wurde.
-
-Unter **Meine Fotoboxen** im Upload-Dienst sieht jeder Nutzer die Boxen, die
-er gekoppelt hat, und trennt sie selbst – etwa bevor er eine Box verleiht.
-Der Menüpunkt erscheint nach dem ersten Koppeln (Rolle **Fotobox-Besitzer**).
-
-Einen Code bekommt nur, wer registriert ist, seine Adresse bestätigt hat und
-nicht gesperrt ist. Die Box erfährt nie, ob es ein Konto gibt. Ein von Hand
-angelegtes Token lässt sich an der Box unter **Token von Hand eintragen**
-weiterhin verwenden, ebenso `EVENTPRINT_RELAY_URL` und
-`EVENTPRINT_RELAY_TOKEN`.
-
-Der QR-Code im Heimbetrieb trägt `m=inbox`: Die Upload-Seite fragt dann keine
-Gestaltung ab und nimmt mehrere Bilder auf einmal, die im Eingang landen. Im
-Kiosk fehlt der Parameter, und die Seite fragt wie bisher nach dem Layout;
-das Bild wird sofort gedruckt. Für HEIC braucht auch der Server libheif
-(`apt install libheif1`); fehlt sie, meldet das Protokoll es beim Start.
-
-### NAS (Synology und andere SMB-Freigaben)
-
-**Einstellungen → Konten & Quellen.** Adresse (`diskstation.local` oder die
-IP-Adresse), Benutzer und Kennwort eintragen, **Anmelden und Freigaben
-suchen** tippen und die Freigabe mit den Fotos wählen – bei Synology meist
-`photo` oder `home`. Danach stehen die Fotos unter **Fotos → NAS** und hinter
-dem App-Symbol **NAS**.
-
-* Die Box spricht SMB 2/3 selbst (reines Go, `go-smb2`). Sie hängt nichts ein,
-  braucht dafür weder root noch eine polkit-Regel und liest nur.
-* Vorschaubilder kommen aus `@eaDir`, das Synology Photos und die File Station
-  anlegen. Ohne sie lädt die Galerie die Originale, was spürbar langsamer ist.
-* Das Kennwort liegt in den Einstellungen auf der Speicherkarte, nur für den
-  Dienstnutzer lesbar. Am besten legt man auf dem NAS einen eigenen Benutzer an,
-  der die Fotoordner nur lesen darf.
-* SMB1 wird nicht unterstützt; DSM hat es seit Version 7 ohnehin abgeschaltet.
-
-### Bildschirme
-
-Wie groß die Oberfläche ist, wählt der Kiosk von gift nach der Pixeldichte
-des Panels: ein Punkt je 1/132 Zoll wie beim iPad, auf Viertel gerundet, so
-dass ein Knopf von 44 Punkten etwa 8 mm hoch ist. Das 10-Zoll-Panel mit
-1920 × 1200 Pixeln bekommt so 175 %, eine Fläche von 1097 × 686 Punkten.
-Unter **Einstellungen → Anzeige → Skalierung** lässt sich das je zwei
-Stufen größer oder kleiner stellen. Getestet ist die Oberfläche mit
-800 × 480, 1024 × 600, 1280 × 720, 1920 × 1200 und Full-HD.
-
-* **Schrift und Knöpfe:** Die Box nimmt die Stufen von gift und seinem
-  Kiosk: 12, 13, 15, 17, 20, 22, 28 und 34 Punkte, 64 für die großen Zahlen;
-  Knöpfe sind 44 Punkte hoch, die Hauptaktion eines Bildschirms 52.
-* **Anordnung:** Unter 1000 × 600 Punkten wird kompakt angeordnet:
-  schmalere Spalten, knappere Texte, und die Einstellungen sind Liste und
-  Detail wie am iPhone. Dialoge scrollen, wenn sie nicht passen; ihre Knöpfe
-  bleiben stehen. Das Protokoll nennt beim Start, was gilt (`display
-  viewport=… compact=…`).
-* **Drehung:** Die Box steht quer: Ein hochkant gebautes Panel wie das Touch
-  Display 2 startet nach der Installation um 270° gedreht (`orientation:
-  landscape` in `install.yml`). Steht das Bild auf dem Kopf, weil das Panel
-  andersherum eingebaut ist, dreht man es unter **Einstellungen → Anzeige**;
-  der Kiosk merkt sich das, und der Touch dreht mit.
-
-Zum Ausprobieren am Schreibtisch:
+What concerns only this box (printer queue, upload token, NAS) goes into
+`/etc/default/eventprint` as `KEY=value` lines; the kiosk's launcher reads it at every start of
+eventprint, over the `env` of `install.yml`. `deploy/setup.sh` creates the file with all keys
+commented out and adds `EVENTPRINT_PRINTER` once the printer queue exists.
 
 ```bash
-go run -tags nofacecrop ./cmd/gift-app -window -size 800x480
+sudo gift-kiosk-installer status            # what is installed
+sudo gift-kiosk-installer update -restart   # update now over SSH, without a reboot
+sudo gift-kiosk-installer uninstall         # turn the box back into a desktop
 ```
 
-### Schnelles JPEG und Leerlauf
+- **Boxes set up with the former `scripts/install.sh`** are converted by the same command:
+  `deploy/setup.sh` removes the old units and restores the previous lightdm configuration;
+  the data and `/etc/default/eventprint` stay.
+- **Face detection** needs OpenCV, which gocv compiles against; Debian 13's version is older
+  than the one gocv is written for. If the build fails on it, set `build: {tags: [nofacecrop]}`
+  in `install.yml`. The box then always crops centred, as detection does when it finds no face.
 
-* Kamerafotos werden über libjpeg-turbo dekodiert (`libturbojpeg0`, zur
-  Laufzeit geladen, kein cgo), für Vorschaubilder schon beim Dekodieren
-  verkleinert. Ohne die Bibliothek bleibt es bei Gos image/jpeg – richtig,
-  nur deutlich langsamer; das Protokoll meldet es beim Start.
-* Die Druckvorschau rechnet mit auf 1600 Pixel verkleinerten Originalen und
-  behält sie samt erkannten Gesichtern, solange man im Druck-Studio
-  gestaltet. Gedruckt wird aus der vollen Auflösung.
-* Die Oberfläche zeichnet nur, wenn sich etwas ändert, und hält sonst das
-  letzte Bild (gift `DrawOnDemand`). Im Leerlauf sind das wenige Bilder in
-  der Minute statt sechzig in der Sekunde; der Pi bleibt kühl.
-  `EVENTPRINT_DRAW_ALWAYS=1` schaltet zum Vergleich auf ständiges Zeichnen.
+### First start
 
-### HEIC
+gift's kiosk first asks for the language (Deutsch or English). It can be changed later under
+**Settings → General → Language** and applies at once to every screen of the box, to the
+messages of the printer and the upload service, and to the on-screen keyboard. The question
+comes again only after a factory reset. The texts are resources of
+[github.com/worldiety/i18n](https://github.com/worldiety/i18n) under keys that begin with
+`eventprint.`, next to the screens in `app/device/ui/text_*.go` and in a `text.go` per domain
+package.
 
-iPhones speichern HEIC. `pkg/heif` lädt dafür die Systembibliothek libheif
-zur Laufzeit (purego, kein cgo). Ohne sie bleibt es bei JPEG und PNG. Das
-Format ist patentbelastet; ob die Nutzung des installierten Codecs zulässig
-ist, verantwortet der Betreiber.
+### Updates
 
-## Kamera anschließen
+At every start the box shows its background while `gift-kiosk-installer.service` fetches
+`origin/master`, with a status line such as "Checking for updates …" in the device language.
+If nothing changed, eventprint starts at once; otherwise the installer resets the checkout with
+`git reset --hard`, builds, runs `deploy/setup.sh` as root and starts the new revision. The
+boot splash shows the same background and is already rotated like the kiosk's screen.
 
-Die Fotobox erkennt unterstützte USB/PTP-Kameras mit `gphoto2` automatisch.
-Für den automatischen Polaroid-Bildausschnitt verwendet sie außerdem GoCV mit
-OpenCV 4.x und dem eingebetteten YuNet-Modell. Die Systemabhängigkeiten müssen
-vor dem Bauen und Starten der Fotobox einmalig installiert sein:
+- **eventprint always starts.** No network at a party is normal: a failed update leaves the
+  installed revision in place, and the next start tries again.
+- **A runnable binary always remains.** The new build happens next to the running one and is
+  swapped in only on success.
+- **Nothing is tested at boot**; that is what `scripts/build.sh` is for.
+
+**Shipping a change** means pushing to `master` and restarting the box. System configuration
+ships the same way, through `deploy/setup.sh` (udev rules, journal settings, the masked volume
+monitor) and `install.yml` (packages); the script runs after every new revision and must be
+idempotent. **The accepted price:** whoever can push to `master` runs commands as root on the
+box. To roll back: `git revert`, push, power-cycle.
+
+**Operating system updates** are under **Settings → General → Software Update**, in two kinds,
+each behind a warning that it may make the system incompatible with eventprint: *System
+Packages* (`apt upgrade`) and *Distribution Upgrade* (`apt dist-upgrade`). The page also offers
+*Restart and Update* for eventprint itself.
+
+## Settings
+
+Everything can be set up on the device under **Settings**; tokens and credentials are easier to
+put into `/etc/default/eventprint`.
+
+| Page | From | Content |
+|---|---|---|
+| Wi-Fi, Ethernet | gift | networks, IP configuration |
+| General | gift | About, Software Update, Storage, Date & Time, Language, Startup, restart, shut down, Reset to Factory Settings |
+| Display | gift | appearance, glass, Reduce Transparency, brightness, rotation, scale |
+| Passcode | gift | an optional code for the settings |
+| **Drucker & Papier** (printer, paper) | eventprint | CUPS queue or test mode, print speed, crop on faces, paper stock |
+| **Handy-Upload** (phone upload) | eventprint | pairing with the upload service, manual token |
+| **Konten & Quellen** (sources) | eventprint | NAS |
+| **Kiosk-Modus** (kiosk mode) | eventprint | party title and colour, instant printing, guest layouts, copy limit, operator PIN |
+| **Speicher & USB** (storage, USB) | eventprint | storage use, copy to USB, delete all photos |
+
+### Environment variables
+
+Defaults for a fresh device; they apply only while the settings hold no value:
+
+| Variable | Meaning |
+|---|---|
+| `EVENTPRINT_PRINTER` | CUPS queue, e.g. `CZ01`; empty means test mode |
+| `EVENTPRINT_RELAY_URL` | base URL of the upload service `photoupld` |
+| `EVENTPRINT_RELAY_TOKEN` | the box's access token at the upload service |
+| `EVENTPRINT_NAS_HOST` | NAS name or address, also `smb://diskstation/photo` |
+| `EVENTPRINT_NAS_USER`, `EVENTPRINT_NAS_PASSWORD` | NAS login |
+| `EVENTPRINT_NAS_SHARE` | NAS share, e.g. `photo` |
+
+Operation and diagnostics:
+
+| Variable | Meaning |
+|---|---|
+| `EVENTPRINT_DATA_DIR` | data directory; else `STATE_DIRECTORY`, else `~/.local/share/eventprint`. `install.yml` sets `/var/lib/eventprint` |
+| `EVENTPRINT_RUNTIME_DIR` | kiosk state; else `RUNTIME_DIRECTORY`, else a temp directory. `install.yml` sets `/run/eventprint` |
+| `EVENTPRINT_CAMERA_DIR` | tethering directory, default `<data>/camera`; `off` disables the camera |
+| `EVENTPRINT_PRIMARY_OUTPUT` | touchscreen output for `eventprint-displays` if its choice is wrong, e.g. `HDMI-1`; default the first DSI output |
+| `EVENTPRINT_DISPLAY_POLL` | seconds between checks for new screens in `eventprint-displays`, default 5 |
+| `EVENTPRINT_IDLE_TPS` | tick rate while idle, default 30 |
+| `EVENTPRINT_DRAW_ALWAYS` | if set, redraw every frame instead of only on change |
+| `EVENTPRINT_NO_DIRECT` | if set, draw through an intermediate buffer instead of directly to the screen |
+| `EVENTPRINT_TEST_OUTPUT` | tests only: directory for the rendered layouts |
+
+### Printer
+
+**Drucker & Papier** offers the queues from `lpstat -a`. Until one is chosen the device runs in
+test mode: jobs go through everything including rendering, and the result is discarded. After
+loading a new paper set, tap **Neues Set eingelegt**.
+
+`deploy/setup.sh` creates the CUPS queue `CZ01` itself: `lpinfo` provides the USB device URI,
+which selects the Gutenprint PPD. The queue gets `printer-error-policy=abort-job`, so CUPS never
+repeats a failed job on its own and prints a picture twice. If the script finds no printer or
+more than one, it sets up **nothing** and says so.
+
+### Phone upload
+
+`photoupld` is a small Nago service on the internet; the box stays unreachable from outside and
+polls it. **Set up the service** (once, by the operator):
+
+1. Run `go run ./cmd/photoupld` on the public server. HEIC needs libheif there too
+   (`sudo apt install libheif1`); the log says so at start if it is missing.
+2. On a server without users, photoupld enables Nago's bootstrap administrator
+   `admin@localhost` for one hour (password in `cmd/photoupld/main.go`). Sign in and enter the
+   public base URL under **Einstellungen → Foto-Upload**.
+3. Configure a mail server (SMTP) in the admin center; pairing codes are sent through it.
+
+**Pair a box** (any registered user, any number of boxes):
+
+1. On the box, open **Handy-Upload**, enter the service address and your e-mail address, tap
+   **Code per Mail anfordern**.
+2. Enter the six-digit code from the mail; it is valid for 30 minutes and used up after five
+   wrong attempts.
+3. Service and box exchange the access token themselves (role **Fotobox-Relay**, named
+   "Fotobox „…“" after the party title, deletable in the admin center), and the user gets a
+   mail that a box was paired.
+
+Under **Meine Fotoboxen** (role **Fotobox-Besitzer**, given at the first pairing) users see
+and unpair their boxes, for example before lending one. Only registered, confirmed and unlocked
+users get a code; the box never learns whether an account exists. A manually created token
+still works via **Token von Hand eintragen** or the `EVENTPRINT_RELAY_*` variables.
+
+In home mode the QR code carries `m=inbox`: the upload page asks for no layout and puts several
+pictures into the inbox. In the kiosk it asks for the layout and the picture is printed at once.
+
+### NAS (Synology and other SMB shares)
+
+In **Konten & Quellen** enter the address (`diskstation.local` or an IP address), user and
+password, tap **Anmelden und Freigaben suchen** and choose the share (on Synology usually
+`photo` or `home`). The photos then appear under **Fotos → NAS** and behind the **NAS** icon.
+
+- The box speaks SMB 2/3 itself (pure Go, `go-smb2`): it mounts nothing, needs no root or
+  polkit rule for it, and only reads. SMB1 is not supported (DSM 7 disables it anyway).
+- Thumbnails come from `@eaDir`, which Synology Photos and File Station create; without them
+  the gallery loads the originals, noticeably slower.
+- The password is stored in the settings on the SD card; best use a NAS user that may only read
+  the photo folders.
+
+### Screens
+
+gift's kiosk picks the density from the panel's pixels per inch: one point per 1/132 inch, as
+on an iPad, rounded to a quarter, so a 44-point control is a little over 8 mm tall on any panel.
+A 10-inch panel with 1920 × 1200 pixels gets 175 %, an area of 1097 × 686 points.
+**Settings → Display → Scale** goes up to two quarter steps larger or smaller, like macOS's
+"Larger Text … More Space". Tested at 800 × 480, 1024 × 600, 1280 × 720, 1920 × 1200 and
+Full HD.
+
+- **Layout:** below 1000 × 600 points the layout is compact: narrower columns, shorter texts,
+  settings as list and detail like on an iPhone; dialogs scroll, their buttons stay. The log
+  reports it at start (`display viewport=… compact=…`). Text sizes and buttons (prominent,
+  tinted, plain; heights by control size) follow gift.
+- **Rotation:** the box is landscape. A panel built upright, like the Touch Display 2, is
+  turned at installation (`orientation: landscape` in `install.yml`). If the picture is upside
+  down, turn it under **Settings → Display**; the kiosk remembers it, and touch turns along.
+- **Session:** labwc (Wayland) runs as root on the first terminal with eventprint as the only
+  program and the background from `cmd/gift-app/img` behind it; its `rc.xml` has no key
+  bindings, since a Raspberry Pi 400 is itself a keyboard. Not X11: on the Pi 5 it tears while
+  scrolling, because the GPU renders but the DSI panel hangs off the RP1.
+- **TV mirroring:** `eventprint-displays` mirrors a TV onto the panel, also one connected
+  later. wlroots has no clone mode like `xrandr --same-as`, so the TV is placed at the panel's
+  position and scaled to show the same area.
+- **Touch polling:** the Touch Display 2 is polled at roughly 40 Hz out of the box, which made
+  dragging judder; gift's kiosk sets 4 ms with a udev rule.
+
+### Performance and image formats
+
+- Camera photos are decoded with libjpeg-turbo (`libturbojpeg0`, loaded at runtime, no cgo),
+  scaled down while decoding for thumbnails. Without it Go's `image/jpeg` is used, much slower;
+  the log says so at start.
+- The print preview works on originals scaled to 1600 pixels and keeps them with the detected
+  faces while you design; printing uses the full resolution.
+- The UI draws only when something changes (gift `DrawOnDemand`): idle, a few frames per minute
+  instead of 60 per second, and the Pi stays cool.
+- HEIC: `pkg/heif` loads libheif at runtime (purego, no cgo); without it only JPEG and PNG are
+  accepted. The format is patent-encumbered; the operator is responsible for whether using the
+  installed codec is permitted.
+
+## Camera
+
+The box detects USB/PTP cameras with `gphoto2`; the automatic Polaroid crop uses GoCV with
+OpenCV 4.x and the embedded YuNet model. `install.yml` installs both; for a manual build
+(cgo, and an OpenCV that `pkg-config --modversion opencv4` finds):
 
 ```bash
 sudo apt install gphoto2 libopencv-dev pkg-config
 ```
 
-Der Fotobox-Build benötigt deshalb aktiviertes CGO und eine über
-`pkg-config --modversion opencv4` auffindbare OpenCV-Installation. Der separat
-gebaute Upload-Service benötigt OpenCV nicht.
+The camera can be plugged in or out at any time; within ten seconds tethering starts. On
+release `gphoto2` downloads the capture and leaves the original on the memory card; the device
+takes it into the inbox (home mode) or the party (kiosk) and, depending on the settings,
+straight to the printer. The kiosk shows whether the camera is ready.
 
-Die Kamera kann jederzeit an- oder abgesteckt werden. Spätestens nach zehn
-Sekunden startet die Fotobox den Tethering-Betrieb. Beim Auslösen lädt
-`gphoto2` die Aufnahme herunter, belässt das Original auf der Speicherkarte
-und das Gerät übernimmt sie: im Heimbetrieb in den Eingang, im Kiosk in die
-Feier und je nach Einstellung sofort in den Druck. Der Kiosk zeigt, ob die
-Kamera bereit ist.
+- The ten seconds apply only to the **search** while no camera is on USB. A **running**
+  session that drops is re-established at once, and captures taken meanwhile are fetched with
+  `--get-all-files --new`, because `--capture-tethered` only downloads new ones.
+- Instant printing and the guests' default layout are in **Kiosk-Modus**; the face-based crop
+  (on by default) can be switched off in **Drucker & Papier**. Without faces it is centred.
+- A file is removed only after a successful import and, where applicable, a queued print job.
+  It counts as complete only when it ends with its end marker (JPEG `FFD9`, PNG `IEND`).
+  Failed print jobs are retried at growing intervals.
 
-Die zehn Sekunden gelten ausschließlich für die **Suche**, solange keine
-Kamera am USB hängt. Reißt ein **laufendes** Tethering ab, wird es sofort
-wieder aufgebaut, und die währenddessen entstandenen Aufnahmen werden
-anschließend mit `--get-all-files --new` von der Speicherkarte nachgeholt.
-Beides ist notwendig, weil `--capture-tethered` nur neu entstehende Bilder
-herunterlädt: Jede Sekunde ohne Tethering war vorher eine Sekunde, in der eine
-Aufnahme unbemerkt verloren ging.
+### When captures go missing
 
-### Wenn Aufnahmen ausbleiben
+`deploy/setup.sh` handles two known causes:
 
-Zwei Ursachen sind bekannt, beide stellt `deploy/setup.sh` ab:
+- The **GVFS volume monitor** grabs every PTP camera and holds it; `gphoto2` then reports
+  `Could not claim the USB device` or loses the device. The monitor is masked, and its D-Bus
+  activation is disabled via `/usr/local/share`, since D-Bus would otherwise start it again.
+- **USB autosuspend** puts devices to sleep after two seconds idle; a tethered camera waiting
+  for the shutter counts as idle, and the PTP session breaks. A udev rule keeps cameras awake.
 
-Der **Volume-Monitor von GVFS** greift jede PTP-Kamera ab, sobald sie am Bus
-auftaucht, und hält sie fest; `gphoto2` meldet dann `Could not claim the USB
-device` oder verliert das Gerät im Betrieb. Er wird maskiert, und zusätzlich
-wird seine D-Bus-Aktivierung über `/usr/local/share` stillgelegt — die
-systemd-Unit allein genügt nicht, weil D-Bus ihn sonst nachstartet.
+A third cause needs a hand: the Sony A7 III charges over USB while **Menu → Setup → USB Power
+Supply** is on. On a Raspberry Pi 400 all ports share one current limit; the kernel logged
+hundreds of `over-current` episodes starting at the camera's port, taking printer, touchscreen
+and keyboard down. Set it to **Off**, and if that is not enough, use a powered USB hub.
 
-Der **USB-Autosuspend** legt Geräte nach zwei Sekunden Leerlauf schlafen. Eine
-Kamera im Tethering wartet die meiste Zeit auf den Auslöser und gilt damit als
-untätig; schläft sie ein, bricht die PTP-Sitzung. Eine udev-Regel hält
-Kameras wach.
+To check: `gphoto2 --auto-detect` lists the camera, and `journalctl -t eventprint -f` shows
+`camera connected` or `camera tethering dropped`.
 
-Eine dritte Ursache lässt sich nicht per Skript abstellen: Die Sony A7 III
-lädt ihren Akku über USB, solange **Menü → Einstellungen →
-USB-Stromversorgung** eingeschaltet ist. Am Raspberry Pi 400 teilen sich alle
-Ports ein gemeinsames Stromlimit; am 05.09.2026 meldete der Kernel
-509-mal `over-current`, jede Episode begann am Port der Kamera und riss
-Drucker, Touchscreen und Tastatur mit. Die Einstellung gehört deshalb auf
-**Aus**, und wenn das nicht reicht, zwischen Pi und Geräte ein aktiver
-USB-Hub mit eigenem Netzteil.
+## Photos: sharing and deleting
 
-Zur Prüfung meldet `gphoto2 --auto-detect` die Kamera, und
-`journalctl -t eventprint -f` zeigt `camera connected` beziehungsweise
-`camera tethering dropped`.
+Every picture is kept unchanged under `/var/lib/eventprint/photos/originals/`, with its EXIF
+block and original compression (HEIC stays HEIC). Printing, display and sharing use this file.
 
-## Wie Änderungen auf die Box kommen
+- **Copy to USB:** plug in a stick, open **Speicher & USB**, choose the party, copy, eject (in
+  the kiosk: through Betreuung). Photos land in `eventprint/<date> <party>/` named
+  `<capture time>_<original name>`; a repeated copy skips files already there. The stick is
+  mounted through udisks; eventprint runs as root and needs no polkit rule.
+- **Delete all photos** (**Speicher & USB → Box verleihen → Alle Bilder löschen**), for lending
+  the box: deletes all photos with originals, thumbnails, leftover camera files and finished
+  print jobs, but keeps Wi-Fi, the upload service, the printer and the other settings. While
+  jobs are still printing it deletes nothing.
+- **Reset to Factory Settings** (**Settings → General**, from gift) empties the app's data
+  directory, including photos, settings and PIN, and restarts. Known networks and
+  `/etc/default/eventprint` stay.
 
-Pushen auf `master` und die Box neu starten, das ist alles. Beim Start holt
-`gift-kiosk-installer.service` den neuen Stand, baut ihn und führt
-`deploy/setup.sh` als root aus, bevor eventprint startet. So ist auch
-Systemkonfiguration per `git push` zustellbar: udev-Regeln, die
-Journal-Einstellung, das Stilllegen des Volume-Monitors, Pakete in
-`install.yml`. Beim ersten Einsatz stand die Box im Gastnetz hinter NAT, und
-die Reparatur kostete eine Autofahrt.
+## Operator PIN
 
-`deploy/setup.sh` läuft nach jedem Bau einer neuen Revision und muss deshalb
-wiederholbar sein; es ändert nichts, was schon stimmt. Über SSH geht ein
-Update auch ohne Neustart: `sudo gift-kiosk-installer update -restart`.
+There is **no** PIN out of the box. Set a six-digit PIN under **Kiosk-Modus** before the box
+goes to a party; the pre-flight check at kiosk start warns if it is missing. Without a PIN only
+a restart ends the kiosk. The PIN is stored as an Argon2 derivation. After three wrong attempts
+input is blocked for a growing time, capped at 15 minutes; an unlock expires after ten minutes.
 
-**Der Preis ist benannt und angenommen:** Wer auf `master` pushen kann, führt
-auf der Box Befehle als root aus.
+## Print quality
 
-Rückweg bei einem fehlerhaften Stand: `git revert`, pushen, erneut den Strom
-ziehen lassen. Ein gescheiterter Bau lässt die alte Binärdatei stehen, die
-Box bleibt also startfähig.
+Gutenprint's PPD declares for 4x6 an image area of **1266 × 1836 pixels at 300 dpi**, including
+the borderless bleed around the visible 1200 × 1800 pixels. The application builds this CUPS
+raster itself and validates the JPEG, the PPD, the raster header, the file length and all three
+1408 × 1836 printer planes before passing the stream raw to CUPS; a wrong size never reaches
+the printer. Frames and the Polaroid layout are computed on the visible area, full bleed covers
+the whole raster. The measured tone curve is applied before rasterising, exactly once.
 
-### Logs
-
-```bash
-journalctl -b -t eventprint                       # die Fotobox
-journalctl -b -u gift-kiosk-installer             # das Update beim Start
-journalctl -b -t eventprint-kiosk-display         # die Anzeige
-```
-
-Raspberry Pi OS hält das Journal im RAM, um die SD-Karte zu schonen
-(`40-rpi-volatile-storage.conf`). Nach der ersten Veranstaltung war das Journal
-des Abends damit verloren, bevor jemand hineinsehen konnte. `deploy/setup.sh`
-legt deshalb `99-eventprint-persistent.conf` an — die `99` ist wesentlich,
-eine `10` wäre gegen die `40` der Distribution wirkungslos.
-
-Unter **Einstellungen → Fotobox → Kamera** lässt sich der automatische Druck
-abschalten und das Standardlayout wählen. Standardmäßig wird jede Aufnahme
-sofort als **Polaroid** gedruckt. Heruntergeladene Dateien werden erst nach
-erfolgreichem Import und gegebenenfalls erfolgreichem Einreihen des
-Druckauftrags entfernt. Ein Bild gilt erst als vollständig übertragen, wenn es
-mit seinem Endmarker (JPEG `FFD9`, PNG `IEND`) abschließt; abgeschnittene
-Dateien werden nicht importiert. Gescheiterte Druckaufträge werden mit
-wachsendem Abstand wiederholt statt im Sekundentakt.
-
-Unter **Einstellungen → Fotobox → Bildausschnitt** kann der automatische
-Polaroid-Bildausschnitt deaktiviert werden. Er ist standardmäßig aktiv und
-richtet Gruppen sowie Einzelpersonen anhand erkannter Gesichter aus. Werden
-keine Gesichter erkannt, bleibt es beim mittigen Standardausschnitt.
-
-## Fotos weitergeben
-
-Jedes Bild liegt unverändert als Datei unter
-`/var/lib/eventprint/photos/originals/` – mit EXIF-Block und ursprünglicher
-Kompression, HEIC bleibt HEIC. Gedruckt, angezeigt und weitergegeben wird aus
-genau dieser Datei.
-
-Nach einer Feier: USB-Stick einstecken, **Einstellungen → Speicher & USB**,
-die Feier wählen, **kopieren**, **auswerfen**. Im Kiosk geht das über die
-Betreuung. Die Fotos landen in `eventprint/<Datum> <Feier>/` und heißen
-`<Aufnahmezeit>_<ursprünglicher Name>`; ein abgebrochener Vorgang lässt sich
-wiederholen, schon kopierte Dateien werden übersprungen. Das Gerät hängt den
-Stick über udisks ein; eventprint läuft als root und braucht dafür keine
-polkit-Freigabe.
-
-## Aufbau
-
-Die Anwendung folgt dem Layout, das speclink unter dem Profil `go_nago_ddd1`
-prüft: Fachlichkeit unter `app/<kontext>/`, ein Anwendungsfall je Datei,
-Verdrahtung an genau einer Stelle. Die Domäne nutzt Nagos kleine
-Grundtypen (`permission.Auditable`, `data.Repository`), aber keinen
-Nago-Webserver.
-
-```
-app/device/          Betriebsart, Einstellungen, PIN, Rollen, Annahme eingehender Bilder
-app/device/cfg/      Verdrahtung aller Kontexte (die einzige Stelle, die Adapter wählt)
-app/device/ui/       Oberfläche mit gift (Heimbetrieb und Kiosk)
-app/photo/           Fotos: Import, Mediathek, Eingang, Feiern, Originale
-app/printing/        Gestaltung, Renderer, Druckaufträge, CUPS-Anbindung
-app/relay/           Box-Seite des Upload-Dienstes
-app/camera/          Tethering mit gphoto2
-app/nas/             NAS per SMB: Freigaben, Ordner, Vorschaubilder, Übernahme
-app/usb/             USB-Sticks: erkennen, kopieren, auswerfen, lesen
-app/wifi/            Funknetz über NetworkManager
-app/upld/            Upload-Dienst: Sitzungen, Warteschlangen
-app/pairing/         Upload-Dienst: Boxen per Mail und Einmalcode koppeln
-app/photoupld/       Upload-Dienst: Verdrahtung und Seite für das Handy
-
-pkg/xgift/           generische gift-Bausteine, gedacht für upstream
-pkg/heif/            HEIF über libheif per purego
-pkg/orient/          EXIF-Ausrichtung
-pkg/facecrop/        Gesichtserkennung (OpenCV)
-
-cmd/gift-app/        das Gerät
-cmd/photoupld/       der Upload-Dienst im Internet
-requirements/        Anforderungen und ihre Quelldokumente
-```
-
-Einige Entscheidungen, die beim Lesen sonst überraschen:
-
-* **Es gibt keine Benutzerkonten.** Wer vor dem Bildschirm steht, ergibt sich
-  aus der Betriebsart: im Heimbetrieb der Besitzer, im Kiosk ein Gast, nach
-  der PIN die Betreuung. Diese Rolle ist das Subjekt, gegen das jeder
-  Anwendungsfall seine Berechtigung prüft. Dass Gäste die Mediathek nicht
-  sehen, hängt deshalb an den Anwendungsfällen und nicht an der Oberfläche –
-  auch ein privates Foto, dessen Kennung ein Gast kennt, bleibt verborgen.
-* **Der Kiosk-Zustand liegt in `/run/eventprint`.** Ein Neustart des Dienstes
-  (Absturz) findet ihn wieder, ein Neustart des Geräts nicht. Genau das ist
-  der Weg zurück in den Heimbetrieb.
-* **Ein Renderer für alles.** Die drei Kiosk-Layouts sind Kombinationen des
-  allgemeinen Layouts, und die Vorschau entsteht mit demselben Renderer wie
-  der Ausdruck.
-* **Ein Auftrag je Blatt.** Ein Papierwechsel mitten im Stapel wiederholt
-  genau das fehlende Blatt.
-* **Gedruckt wird aus dem Original**, aufgerichtet erst beim Rendern. Die
-  Datei bleibt, was Kamera oder Handy geliefert haben.
-* **Das gerenderte JPEG bekommt ein JFIF-Segment**, sonst erkennt CUPS den
-  Typ nicht; siehe [DRUCKER.md](DRUCKER.md).
-* **Die Oberfläche ist die Sitzung.** `eventprint-kiosk.service` startet
-  labwc als root auf dem ersten Terminal und darin eventprint als einziges
-  Programm, mit `deploy/displays.sh` daneben; endet eventprint, startet
-  systemd beides neu. Der Kiosk von gift trägt Statusleiste,
-  Kontrollzentrum und Einstellungen bei.
-
-## Druckqualität
-
-### Exakter CZ-01-Rastervertrag
-
-Gutenprints PPD deklariert für 4x6 eine Bildfläche von **1266x1836 Pixeln bei
-300 dpi**. Sie enthält den randlosen Überstand um das sichtbare
-1200x1800-Pixel-Papier. Die Anwendung erzeugt dieses CUPS-Raster selbst,
-validiert JPEG, PPD, Rasterheader, Dateilänge und abschließend alle drei
-1408x1836-Druckerebenen. Erst danach wird der fertige Strom raw an CUPS
-übergeben. Eine falsche Größe erreicht den Drucker nicht.
-
-Rahmen und Polaroid-Layout werden auf der sichtbaren 1200x1800-Fläche
-berechnet; Full-Bleed belegt einschließlich Überstand die gesamte
-1266x1836-Fläche. Die gemessene Tonwertkurve wird vor der Rastererzeugung
-angewendet und genau einmal an Gutenprint übergeben.
-
-**Auflösung.** Der CZ-01 beherrscht ausschließlich 300x300 dpi; eine höhere
-Stufe gibt es nicht. Das ist keine Einschränkung des Treibers: Gutenprint
-bietet für die verwandten Modelle CW-02, CX-02 und DNP DS620 sehr wohl
-zusätzlich 300x600 dpi an, für den CZ-01 dagegen nur einen einzigen Eintrag.
+The CZ-01 supports only 300 × 300 dpi; Gutenprint offers 300 × 600 dpi for the related CW-02,
+CX-02 and DNP DS620, but a single entry for the CZ-01:
 
 ```bash
 /usr/lib/cups/driver/gutenprint.5.3 cat gutenprint.5.3://citizen-cz-01/expert | grep "^\*Resolution "
 ```
 
-**Was sonst noch geprüft wurde:**
+- `StpImageType=Photo` is set: photo colour processing instead of the default `TextGraphics`.
+- `StpColorPrecision=Best` has **no effect**: the PPD sets `cupsBitsPerColor 8` for both
+  levels, `Best` only adds the hint `cupsPreferredBitsPerColor 16`, and the sources are 8-bit
+  JPEGs anyway.
+- `StpPrintSpeed` defaults to **`LowSpeed`**: at normal speed the head dwells less on each line
+  and prints look washed out. Change it under **Drucker & Papier → Geschwindigkeit**.
+- The rendered JPEG is compressed once, at quality 95, and gets a JFIF segment, without which
+  CUPS does not recognise the type (see [DRUCKER.md](DRUCKER.md)).
 
-* `StpImageType=Photo` – gesetzt, aktiviert die Farbaufbereitung für Fotos
-  statt der Vorgabe `TextGraphics`.
-* `StpColorPrecision=Best` – **wirkungslos, Ursache geklärt.** Das PPD setzt
-  für *beide* Stufen `cupsBitsPerColor 8`; bei `Best` kommt lediglich der
-  Hinweis `cupsPreferredBitsPerColor 16` hinzu. Die kontrollierte
-  Rasterpipeline liefert RGB mit 8 Bit pro Kanal; da die Vorlagen ohnehin
-  8-Bit-JPEGs von Kameras und Smartphones sind, wäre nichts zu gewinnen.
-* `StpPrintSpeed` – **standardmäßig `LowSpeed`**. Bei normaler
-  Geschwindigkeit verweilt der Thermokopf kürzer auf jeder Zeile und überträgt
-  weniger Farbe; die Ausdrucke wirken dann verwaschen. Für eine Fotobox zählt
-  das Ergebnis mehr als der Durchsatz. Umstellbar unter
-  **Einstellungen → Fotodrucker → Druckgeschwindigkeit**, falls der Durchsatz
-  wichtiger ist.
-* Das gerenderte JPEG wird mit Qualität 95 und nur ein einziges Mal
-  komprimiert; gedruckt wird stets aus dem Original, nie aus einem
-  Vorschaubild.
+## Troubleshooting
 
-## Fehlersuche beim Drucken
+### Nothing prints
 
-Die Druckstatus-Seite beantwortet die Frage „warum kommt nichts?" ohne
-Terminal:
-
-* **Zustand des Druckers** – nicht eingerichtete Warteschlange, angehaltener
-  Drucker, gestoppte Annahme sowie die Meldung des Geräts, etwa „Out of paper".
-* **Je Auftrag** die Kennung der Druckerwarteschlange (z. B. `CZ01-12`), den
-  IPP-Grund bei Fehlschlägen (z. B. `canceled-at-device`) und die
-  Klartextursache von CUPS.
-
-Der entscheidende Punkt: Ein Auftrag gilt **nicht** als fertig, sobald `lp` ihn
-angenommen hat. Die Anwendung verfolgt ihn danach über
-`lpstat -l -W completed` weiter und meldet erst dann Erfolg, wenn CUPS
-`job-completed-successfully` bestätigt. Genau daran scheiterte die erste
-Fassung: `lp` quittierte den Auftrag, CUPS verwarf ihn anschließend still, und
-die Oberfläche behauptete „Fertig", während nichts gedruckt wurde.
-
-Zum Nachschauen im Terminal, mit der Kennung von der Statusseite:
+The jobs screen shows the printer state (queue not set up, printer stopped, queue not
+accepting, the device's message such as "Out of paper") and per job the CUPS job ID (e.g.
+`CZ01-12`), the IPP reason on failure (e.g. `canceled-at-device`) and CUPS's plain-text cause.
+A job counts as done only when CUPS confirms `job-completed-successfully` in
+`lpstat -l -W completed`, not when `lp` accepts it; CUPS can still drop a job silently after
+that.
 
 ```bash
-lpstat -l -W completed -o CZ01     # Ausgang der letzten Aufträge
-lpstat -p CZ01                     # Zustand des Druckers
-sudo cupsenable CZ01               # angehaltenen Drucker freigeben
+lpstat -l -W completed -o CZ01     # outcome of the last jobs
+lpstat -p CZ01                     # printer state
+sudo cupsenable CZ01               # resume a stopped printer
 ```
 
-## Betrieb vor Ort
+### The printer stopped
 
-### Bildschirm
+When paper or ribbon runs out or USB drops, the Gutenprint backend exits with status 4 ("stop
+printer") and CUPS **stops the queue**. The device resumes it itself, first after 15 seconds,
+then at growing intervals. Right after a paper change, tap **Eingelegt – weiter drucken** in
+the print dialog or **Drucker freigeben** under Aufträge. No sheet is printed twice.
 
-Der Kiosk von gift nimmt den Platz des Desktops ein: `eventprint-kiosk.service`
-startet labwc als root auf dem ersten Terminal, ohne Anmeldung, ohne Leiste und
-ohne Menü, mit eventprint als einzigem Programm. Daneben läuft
-`eventprint-displays` (`deploy/displays.sh`), das einen Fernseher auf das Panel
-spiegelt; gedreht wird das Panel vom Kiosk selbst. Hinter eventprint zeigt die Sitzung das
-Hintergrundbild aus `cmd/gift-app/img`, beim Start, während eines Updates und
-wenn eventprint neu startet.
+### Black screen and logs
 
-**Wayland statt X11, wegen des Pi 5.** Dort rendert die GPU, das DSI-Panel
-hängt aber am RP1. X11 kopiert jedes Bild in den laufenden Bildschirm, und
-beim Scrollen reißt es sichtbar; labwc schaltet zum Bildwechsel um. wlroots
-kennt keinen Clone-Modus wie `xrandr --same-as`; gespiegelt wird, indem der
-Fernseher auf derselben Position wie das Panel liegt und so skaliert ist, dass
-er dieselbe Fläche zeigt. labwc läuft mit einer `rc.xml` **ohne Tastenbindung,
-die etwas tut** – der Raspberry Pi 400 ist selbst eine Tastatur.
-
-**Touch-Abfrage.** Der Touch-Controller des Touch Display 2 wird per Timer
-abgefragt, ab Werk mit rund 40 Hz, und das Ziehen ruckelte. Der Kiosk von
-gift stellt die Abfrage per udev-Regel auf 4 ms.
-
-### Wenn der Bildschirm schwarz bleibt
+The background appears right after power-on; eventprint follows once
+`gift-kiosk-installer.service` has fetched and, if new, built the revision: a few seconds
+without network, a few minutes after a push. If it does not:
 
 ```bash
 sudo gift-kiosk-installer status
-journalctl -b -u eventprint-kiosk -u gift-kiosk-installer -t eventprint -t eventprint-kiosk-display
+journalctl -b -t eventprint                  # the program
+journalctl -b -u gift-kiosk-installer        # the update at start
+journalctl -b -u eventprint-kiosk            # the kiosk session
+journalctl -b -t eventprint-kiosk-display    # TV mirroring
 ```
 
-Nach dem Einschalten steht sofort das Hintergrundbild; eventprint folgt,
-sobald `gift-kiosk-installer.service` den Stand geholt und, wenn er neu ist,
-gebaut hat. Ohne Netz sind das einige Sekunden, nach einem Push einige
-Minuten.
+Raspberry Pi OS keeps the journal in RAM (`40-rpi-volatile-storage.conf`), so an event's logs
+were lost before anyone read them. `deploy/setup.sh` installs `99-eventprint-persistent.conf`
+(persistent, at most 500 MB); the `99` matters, a `10` would lose against the distribution's
+`40`.
 
-### Betreuer-PIN
+## Architecture
 
-Ab Werk gibt es **keine** PIN. Man vergibt sie im Heimbetrieb unter
-**Einstellungen → Kiosk-Modus**, bevor die Box auf eine Feier geht; die
-Vorabprüfung beim Kiosk-Start warnt, wenn sie fehlt. Ohne PIN beendet den
-Kiosk nur ein Neustart.
+The layout is the one speclink checks under the profile `go_nago_ddd1`: domain logic under
+`app/<context>/`, one use case per file, wiring in exactly one place. The domain uses Nago's
+small base types (`permission.Auditable`, `data.Repository`) but no Nago web server.
 
-Die PIN liegt als Argon2-Ableitung in den Einstellungen. Nach drei
-Fehlversuchen sperrt die Eingabe für wachsende Zeit, gedeckelt bei 15
-Minuten. Eine Freischaltung verfällt nach zehn Minuten.
+```
+app/device/          mode, settings, PIN, roles, intake of incoming pictures
+app/device/cfg/      wiring of all contexts (the only place that picks adapters)
+app/device/ui/       UI with gift (home mode and kiosk)
+app/photo/           photos: import, library, inbox, parties, originals
+app/printing/        layout, renderer, print jobs, CUPS
+app/relay/           box side of the upload service
+app/camera/          tethering with gphoto2
+app/nas/             NAS over SMB: shares, folders, thumbnails, import
+app/usb/             USB sticks: detect, copy, eject, read
+app/wifi/            Wi-Fi through NetworkManager
+app/upld/            upload service: sessions, queues
+app/pairing/         upload service: pairing boxes by mail and one-time code
+app/photoupld/       upload service: wiring and the page for phones
+pkg/xgift/           generic gift building blocks, meant for upstream
+pkg/heif/            HEIF through libheif via purego
+pkg/orient/          EXIF orientation
+pkg/facecrop/        face detection (OpenCV)
+pkg/diskfree/        free space on a volume
+pkg/permtext/        translatable texts of permissions
+cmd/gift-app/        the device
+cmd/photoupld/       the upload service on the internet
+deploy/              setup.sh and displays.sh for the box
+requirements/        requirements and their source documents
+```
 
-### Drucker
+Decisions that may surprise:
 
-Die CUPS-Warteschlange richtet `deploy/setup.sh` selbst ein: `lpinfo` liefert das
-USB-Ziel, daraus folgt die Gutenprint-PPD. Findet das Skript keinen oder
-mehrere Drucker, richtet es **nichts** ein und sagt das.
+- **No user accounts.** The role follows from the mode: owner in home mode, guest in the kiosk,
+  operator after the PIN. Every use case checks its permission against that role, so guests not
+  seeing the library is enforced by the use cases, not the UI: even a private photo whose ID a
+  guest knows stays hidden.
+- **The kiosk state lives in `/run/eventprint`.** A program restart (crash) finds it again, a
+  device restart does not; that is the way back to home mode.
+- **One renderer for everything.** The three kiosk layouts are combinations of the general
+  layout, and the preview comes from the same renderer as the print.
+- **One job per sheet.** A paper change in the middle of a batch repeats only the missing sheet.
+- **Printing uses the original**, rotated upright only while rendering; the file stays what the
+  camera or phone delivered.
+- **The UI is the session.** If eventprint ends, systemd restarts the whole kiosk session.
 
 ## Tests
 
 ```bash
 go test -tags nofacecrop ./...
+EVENTPRINT_TEST_OUTPUT=/tmp/tpl go test ./app/printing/   # also writes the rendered layouts
 ```
 
-* **Fachlichkeit:** jeder Anwendungsfall mit seinen Berechtigungen, gegen
-  vorgetäuschte Befehle (`lpstat`, `lsblk`, `udisksctl`, `nmcli`) und
-  nachgebildete Dienste (Upload-Dienst).
-* **Renderer:** am Pixel – Papiergeometrie, gleichmäßiger
-  Passepartout-Rand, Passfotos in echter Größe, Filter, Beschriftung,
-  Datumsstempel, der Rückfall vom Polaroid zum Passepartout.
-* **Oberfläche:** mit `gifttest`, dem Test-Harness von gift, ohne Fenster und
-  ohne GPU: Heimbetrieb nach dem Start, Kiosk-Start, Gäste sehen nur die
-  Feier, Betreuung und Feierende über das Kontrollzentrum mit PIN,
-  Einstellungen am Gerät
-  (`app/device/ui/ui_test.go`).
-
-Zum Ansehen der gerenderten Layouts:
-
-```bash
-EVENTPRINT_TEST_OUTPUT=/tmp/tpl go test ./app/printing/
-```
+- **Domain:** every use case with its permissions, against faked commands (`lpstat`, `lsblk`,
+  `udisksctl`, `nmcli`) and a simulated upload service.
+- **Renderer:** at the pixel level: paper geometry, even passe-partout border, passport photos
+  at real size, filters, captions, date stamp, the fallback from Polaroid to passe-partout.
+- **UI:** with `gifttest`, gift's test harness, without window or GPU: home mode after start,
+  kiosk start, guests see only the party, operator and party end through the Control Center
+  with PIN, settings on the device (`app/device/ui/ui_test.go`).
 
 ## Screenshots
 
-Die Oberfläche der Fotobox im Heimbetrieb. Home-Bildschirm und Druck-Studio
-liegen auf dem neuesten beziehungsweise dem gerade gewählten Foto, stark
-weichgezeichnet; Statusleiste, Widgets, Dock und Gestaltung schweben als Glas
-darüber. Unter *Einstellungen → Anzeige → Transparenz reduzieren* werden die
-Glasflächen deckend.
+Taken on a Raspberry Pi 5 with a 10-inch panel of 1920 × 1200 pixels: the setup at the first start, then home
+screen, library and print studio in home mode, in light and dark appearance, and at a scale of 200 %, where the
+screen is 960 × 600 points and the layout is the compact one of a 7-inch panel.
 
-**Hell, 1280 × 720** – Home, Mediathek, Druck-Studio
+![Setup at the first start: the choice of the language](docs/screenshots/setup.jpg)
 
-![Home hell](docs/screenshots/light-home.jpg)
-![Mediathek hell](docs/screenshots/light-library.jpg)
-![Druck-Studio hell](docs/screenshots/light-studio.jpg)
-
-**Dunkel, 1280 × 720**
-
-![Home dunkel](docs/screenshots/dark-home.jpg)
-![Mediathek dunkel](docs/screenshots/dark-library.jpg)
-![Druck-Studio dunkel](docs/screenshots/dark-studio.jpg)
-
-**Kompakt, 1024 × 600** (7-Zoll-Panel)
-
-![Home kompakt](docs/screenshots/compact-home.jpg)
-![Mediathek kompakt](docs/screenshots/compact-library.jpg)
-![Druck-Studio kompakt](docs/screenshots/compact-studio.jpg)
+|         | Home screen | Library | Print studio |
+|---------|-------------|---------|--------------|
+| Light   | ![Home screen, light](docs/screenshots/light-home.jpg) | ![Library, light](docs/screenshots/light-library.jpg) | ![Print studio, light](docs/screenshots/light-studio.jpg) |
+| Dark    | ![Home screen, dark](docs/screenshots/dark-home.jpg) | ![Library, dark](docs/screenshots/dark-library.jpg) | ![Print studio, dark](docs/screenshots/dark-studio.jpg) |
+| Compact | ![Home screen, compact](docs/screenshots/compact-home.jpg) | ![Library, compact](docs/screenshots/compact-library.jpg) | ![Print studio, compact](docs/screenshots/compact-studio.jpg) |
