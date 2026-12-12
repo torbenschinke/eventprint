@@ -245,6 +245,44 @@ Erfolgreicher Druck sieht so aus:
 [Job 3] Job completed.
 ```
 
+### 4. Nach dem Papierwechsel druckt nichts mehr (11.12.2026)
+
+**Symptom:** Auf einer Feier war zweimal das Farbband leer. Nach dem Wechsel
+druckte der Drucker minutenlang nicht, die Box wurde mehrfach neu gestartet.
+
+**Ursachen** (aus `error_log` und Journal):
+
+1. `Printer not ready: Ribbon End` → Backend-Status 4, CUPS hält die
+   Warteschlange an. Die Fotobox gab sie selbst frei, aber mit bis zu zwei
+   Minuten Abstand zwischen zwei Versuchen.
+2. Drucker aus- und wieder eingeschaltet, die Freigabe kam eine Sekunde zu
+   früh: `Printer open failure (No matching printers found!)` → Status 6
+   ("retry job later"). CUPS stellt den Auftrag dann für
+   `JobRetryInterval` (300 s) zurück. Die Warteschlange gilt als aktiv,
+   `cupsenable` ändert nichts.
+3. Stornos der Fotobox kamen nie bei CUPS an (`settingsPrinter` fehlte
+   `Cancel`). Als fehlgeschlagen geführte Aufträge druckten nach dem Wechsel
+   trotzdem.
+
+**Lösung in der Fotobox:**
+
+* Freigabe alle 10–30 s statt bis zu 2 min.
+* Die Fotobox beobachtet `/sys/bus/usb/devices/*/idVendor` (Citizen `1343`).
+  Erscheint der Drucker wieder am Bus, gibt sie nach 5 s frei und stößt
+  zurückgestellte Aufträge mit `lp -i <job> -H resume` an.
+* Stornos gehen wieder an CUPS.
+* Knopf **„Papier gewechselt“** in der Betreuung (Kiosk) und auf der
+  Druckstatus-Seite: setzt den Vorrat zurück, gibt frei, stößt an und druckt
+  die Aufträge der letzten 30 Minuten nach, die beim Wechsel gescheitert sind.
+
+Von Hand:
+
+```bash
+cupsenable CZ01
+lpstat -W not-completed -o CZ01            # wartende Aufträge
+lp -i CZ01-395 -H resume                   # zurückgestellten Auftrag sofort drucken
+```
+
 ---
 
 ## Wartung

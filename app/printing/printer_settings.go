@@ -78,7 +78,24 @@ func (p settingsPrinter) Status(ctx context.Context) PrinterStatus {
 	return target.Status(ctx)
 }
 
-// target wählt anhand der Einstellungen den konkreten Ausgabekanal.
+// Cancel nimmt einen Auftrag über denselben Kanal zurück, an den er
+// übergeben wurde.
+//
+// Diese Methode fehlte bis Dezember 2026. Alle Stornos der Fotobox laufen
+// über diesen Drucker, und ohne sie hat cancelPrinterJob jedes Storno
+// stillschweigend übersprungen: Abbrechen, Wiederholen und das Aufräumen
+// beim Start ließen den Auftrag in CUPS liegen. Am 11.12.2026 kamen so
+// Aufträge nach dem Papierwechsel noch aus dem Drucker, die die Fotobox
+// längst als fehlgeschlagen führte.
+func (p settingsPrinter) Cancel(ctx context.Context, jobID string) error {
+	target, ok := p.target().(Canceller)
+	if !ok {
+		return nil
+	}
+
+	return target.Cancel(ctx, jobID)
+}
+
 // PrintFinish druckt mit einer bestimmten Oberfläche.
 //
 // Die Oberfläche gehört zum Blatt und nicht zum Drucker: Im Druck-Studio
@@ -102,6 +119,7 @@ type FinishPrinter interface {
 	PrintFinish(ctx context.Context, jpg []byte, name string, finish Finish) (Result, error)
 }
 
+// target wählt anhand der Einstellungen den konkreten Ausgabekanal.
 func (p settingsPrinter) target() Printer {
 	if p.load == nil {
 		return DiscardPrinter{}

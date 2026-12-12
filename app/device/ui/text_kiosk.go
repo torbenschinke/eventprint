@@ -19,6 +19,9 @@ var (
 	txtKioskEmpty = str("kiosk.empty",
 		"Noch keine Fotos. Das erste Bild von Kamera oder Handy erscheint hier.",
 		"No photos yet. The first picture from the camera or a phone appears here.")
+	txtKioskPaused = str("kiosk.printer.paused",
+		"Drucker pausiert · gleich geht es weiter",
+		"Printer paused · back in a moment")
 	txtKioskTap = str("kiosk.tap", "Tippe auf ein Foto, um es zu drucken", "Tap a photo to print it")
 )
 
@@ -44,7 +47,10 @@ var (
 
 // Das Menü der Betreuung.
 var (
-	txtKioskLock       = str("kiosk.operator.lock", "Sperren", "Lock")
+	txtKioskLock      = str("kiosk.operator.lock", "Sperren", "Lock")
+	txtKioskPaperHint = str("kiosk.operator.paper",
+		"Papierwechsel: Papier und Farbband tauschen, Klappe schließen, dann „Papier gewechselt“ tippen. Aus- und Einschalten des Druckers oder ein Neustart der Box ist nicht nötig; Bilder, die dabei hängen geblieben sind, werden nachgedruckt.",
+		"Paper change: replace paper and ribbon, close the cover, then tap “Paper Changed”. There is no need to switch the printer off and on or restart the box; pictures that got stuck are reprinted.")
 	txtKioskCopyToUSB  = str("kiosk.operator.usb", "Fotos auf USB-Stick kopieren", "Copy Photos to USB Drive")
 	txtKioskUnlockNote = str("kiosk.operator.note",
 		"Die Freischaltung endet nach zehn Minuten von selbst. Ausschalten der Box führt ebenfalls zurück in den Heimbetrieb.",

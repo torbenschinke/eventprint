@@ -2,6 +2,7 @@ package uidevice
 
 import (
 	"slices"
+	"time"
 
 	"github.com/worldiety/gift"
 	"github.com/worldiety/gift/geom"
@@ -114,16 +115,11 @@ func (a *App) printerCard(d jobsData, refresh func()) gift.View {
 	}
 
 	actions := []gift.View{
-		secondary(tr(txtJobsPaperLoaded), func() {
-			if _, err := a.dev.Device.RefillPaper(a.dev.Subject()); !a.fail(err) {
-				a.show(tr(txtJobsPaperReset))
-				refresh()
-			}
-		}),
+		primary(tr(txtJobsPaperLoaded), func() { a.paperChanged(refresh) }),
 	}
 
 	if !d.printer.Enabled && d.printer.Exists {
-		actions = append(actions, primary(tr(txtJobsResumePrinter), func() {
+		actions = append(actions, secondary(tr(txtJobsResumePrinter), func() {
 			if !a.fail(a.dev.Printing.Resume(a.dev.Subject())) {
 				a.show(tr(txtJobsPrinterRuns))
 				refresh()
@@ -142,6 +138,64 @@ func (a *App) printerCard(d jobsData, refresh func()) gift.View {
 			ui.HStack(actions...).Gap(10),
 		).Gap(12).Align(geom.Center),
 	)
+}
+
+// paperRetryWindow begrenzt, welche fehlgeschlagenen Aufträge nach einem
+// Papierwechsel nachgedruckt werden. Was älter ist, gehört zu Gästen, die
+// nicht mehr am Drucker warten.
+const paperRetryWindow = 30 * time.Minute
+
+// paperChanged ist der eine Handgriff nach dem Wechsel von Papier und
+// Farbband: Vorrat zurücksetzen, Drucker freigeben, zurückgestellte Aufträge
+// anstoßen und die Aufträge nachdrucken, die während des Wechsels
+// gescheitert sind.
+//
+// Vorher waren das bis zu drei Knöpfe an zwei Stellen, und keiner davon
+// stieß einen von CUPS zurückgestellten Auftrag an. Auf der Feier am
+// 11.12.2026 führte das zu mehreren Neustarts der Box.
+func (a *App) paperChanged(refresh func()) {
+	subject := a.dev.Subject()
+
+	if _, err := a.dev.Device.RefillPaper(subject); a.fail(err) {
+		return
+	}
+
+	if a.fail(a.dev.Printing.Resume(subject)) {
+		return
+	}
+
+	retried := 0
+	if seq, err := a.dev.Printing.FindAllJobs(subject); err == nil {
+		cutoff := time.Now().Add(-paperRetryWindow)
+
+		var failed []printing.JobID
+		for job, err := range seq {
+			if err != nil || job.CreatedAt.Before(cutoff) {
+				break
+			}
+
+			if job.State == printing.StateFailed && job.Reason != printing.ReasonCanceled {
+				failed = append(failed, job.ID)
+			}
+		}
+
+		// Die Liste ist neueste zuerst; nachgedruckt wird in der Reihenfolge,
+		// in der die Gäste gewartet haben.
+		slices.Reverse(failed)
+		for _, id := range failed {
+			if a.dev.Printing.Retry(subject, id) == nil {
+				retried++
+			}
+		}
+	}
+
+	if retried > 0 {
+		a.show(trn(txtJobsPaperRetried, retried))
+	} else {
+		a.show(tr(txtJobsPaperReset))
+	}
+
+	refresh()
 }
 
 func describeJob(job printing.Job) string {
@@ -298,7 +352,7 @@ func (a *App) printingSheet(ctx *gift.Context, st *states) gift.View {
 			subject := a.dev.Subject()
 			_ = a.dev.Printing.Resume(subject)
 			for _, j := range d.jobs {
-				if j.State == printing.StateFailed && j.Reason != "canceled-by-user" {
+				if j.State == printing.StateFailed && j.Reason != printing.ReasonCanceled {
 					if a.fail(a.dev.Printing.Retry(subject, j.ID)) {
 						return
 					}

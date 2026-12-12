@@ -31,6 +31,10 @@ type kioskData struct {
 	printing bool
 	camera   camera.Status
 	paper    int
+
+	// paused ist wahr, solange der Drucker nicht druckt, weil CUPS ihn
+	// angehalten hat – meist beim Wechsel von Papier und Farbband.
+	paused bool
 }
 
 // guided ist der geführte Zugriff der Feier: die Statusleiste bleibt, das
@@ -109,7 +113,17 @@ func (a *App) partyScreen(ctx *gift.Context, st *states) gift.View {
 	}
 
 	queue := gift.View(ui.Box().Frame(1, 1))
-	if d.printing || d.queued > 0 {
+	switch {
+	case d.paused:
+		// Die Gäste sollen wissen, dass ihr Bild nicht verloren ist, und die
+		// Betreuung sieht von Weitem, dass der Drucker sie braucht.
+		queue = ui.HStack(
+			ui.Icon(outline.ExclamationCircle).Size(24).Foreground(orange),
+			body(tr(txtKioskPaused), sizeSubhead).Foreground(white),
+		).Gap(10).Align(geom.Center).
+			PaddingInsets(geom.Insets{Left: 16, Right: 16, Top: 10, Bottom: 10}).
+			Background(kioskCard).CornerRadius(24)
+	case d.printing || d.queued > 0:
 		label := tr(txtKioskPrinting)
 		if d.queued > 1 {
 			label = trv(txtKioskQueue, i18n.Int("n", d.queued-1))
@@ -213,6 +227,10 @@ func (a *App) loadKiosk(k device.Kiosk) (kioskData, error) {
 
 	if a.dev.Camera != nil {
 		d.camera = a.dev.Camera.Status()
+	}
+
+	if status, err := a.dev.Printing.Diagnose(subject); err == nil && status.Err == nil && status.Exists {
+		d.paused = !status.Enabled
 	}
 
 	return d, nil
@@ -374,6 +392,7 @@ func (a *App) operatorSheet(ctx *gift.Context, st *states) gift.View {
 			a.dismissSheet()
 		})).Align(geom.Center),
 		a.printerCard(d, func() {}),
+		muted(tr(txtKioskPaperHint), sizeFootnote).MaxLines(3),
 		ui.VScroll(ui.VStack(rows...)).MaxHeight(240).Background(ui.ColorBackground).CornerRadius(14),
 		ui.HStack(
 			secondary(tr(txtKioskCopyToUSB), func() {

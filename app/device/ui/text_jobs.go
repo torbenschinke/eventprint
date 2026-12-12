@@ -27,8 +27,13 @@ var (
 
 // Die Karte des Druckers und ihre Handgriffe.
 var (
-	txtJobsPaperLoaded   = str("jobs.paper.loaded", "Neues Papier eingelegt", "New Paper Loaded")
-	txtJobsPaperReset    = str("jobs.paper.reset", "Papiervorrat zurückgesetzt.", "Paper count reset.")
+	txtJobsPaperLoaded = str("jobs.paper.changed", "Papier gewechselt", "Paper Changed")
+	txtJobsPaperReset  = str("jobs.paper.reset", "Papiervorrat zurückgesetzt, der Drucker läuft weiter.", "Paper count reset, the printer carries on.")
+	// txtJobsPaperRetried meldet die Aufträge, die nach dem Wechsel
+	// nachgedruckt werden.
+	txtJobsPaperRetried = qstr("jobs.paper.retried",
+		i18n.Quantities{One: "Papier gewechselt. 1 Bild wird nachgedruckt.", Other: "Papier gewechselt. {n} Bilder werden nachgedruckt."},
+		i18n.Quantities{One: "Paper changed. 1 picture is being reprinted.", Other: "Paper changed. {n} pictures are being reprinted."})
 	txtJobsResumePrinter = str("jobs.printer.resume", "Drucker freigeben", "Resume Printer")
 	txtJobsPrinterRuns   = str("jobs.printer.resumed", "Der Drucker läuft wieder.", "The printer is running again.")
 	// txtJobsPaperLeft ist der Vorrat, „80 von 120 Blatt übrig“; n ist die

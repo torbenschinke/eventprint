@@ -16,8 +16,12 @@ import (
 // vermerkt, damit er nicht später von selbst wiederkommt.
 type Cancel func(subject permission.Auditable, ids ...JobID) error
 
-// reasonCanceled kennzeichnet einen von Hand abgebrochenen Auftrag.
-const reasonCanceled = "canceled-by-user"
+// ReasonCanceled kennzeichnet einen von Hand abgebrochenen Auftrag. Er wird
+// nach einem Papierwechsel nicht nachgedruckt.
+const ReasonCanceled = "canceled-by-user"
+
+// reasonCanceled ist der paketinterne Name von [ReasonCanceled].
+const reasonCanceled = ReasonCanceled
 
 // NewCancel erzeugt den [Cancel] Anwendungsfall.
 func NewCancel(ctx context.Context, mutex *sync.Mutex, repo Repository, printer Printer) Cancel {
