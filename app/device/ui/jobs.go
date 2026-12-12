@@ -160,10 +160,9 @@ func (a *App) paperChanged(refresh func()) {
 		return
 	}
 
-	if a.fail(a.dev.Printing.Resume(subject)) {
-		return
-	}
-
+	// Erst die gescheiterten Aufträge zurücknehmen und neu einreihen, dann
+	// freigeben. Umgekehrt könnte CUPS einen alten Auftrag genau zwischen
+	// Freigabe und Storno anfangen: ein Bild doppelt oder ein halbes Blatt.
 	retried := 0
 	if seq, err := a.dev.Printing.FindAllJobs(subject); err == nil {
 		cutoff := time.Now().Add(-paperRetryWindow)
@@ -187,6 +186,10 @@ func (a *App) paperChanged(refresh func()) {
 				retried++
 			}
 		}
+	}
+
+	if a.fail(a.dev.Printing.Resume(subject)) {
+		return
 	}
 
 	if retried > 0 {
