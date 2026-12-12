@@ -36,10 +36,11 @@ import (
 // box ist ein Gerät mit Oberfläche, wie es auf dem Tisch steht: frische
 // Daten, kein Drucker (Testbetrieb), keine Kamera.
 type box struct {
-	t   *testing.T
-	h   *gifttest.Harness
-	dev *cfgdevice.Device
-	k   *kiosk.Kiosk
+	t    *testing.T
+	h    *gifttest.Harness
+	dev  *cfgdevice.Device
+	k    *kiosk.Kiosk
+	face *uidevice.App
 }
 
 // newBox startet ein Gerät. Die Fotos in seed entstehen vor dem ersten Bild,
@@ -109,7 +110,7 @@ func newBoxSized(t *testing.T, size geom.Size, opt func(*cfgdevice.Options), see
 	k.Attach(h.App())
 	face.Fit(size)
 	xgift.Install(h.App())
-	b.h, b.k = h, k
+	b.h, b.k, b.face = h, k, face
 
 	return b
 }
@@ -472,4 +473,25 @@ func TestSmallPanelIsUsable(t *testing.T) {
 	}
 
 	spec.Verified(t, modus.RModusAnzeige)
+}
+
+// TestTheStudioPhotoReachesUnderTheBars: Das weichgezeichnete Foto des
+// Druck-Studios reicht wie auf dem iPad bis unter Statusleiste und
+// Home-Balken; unten bleibt kein heller Streifen.
+func TestTheStudioPhotoReachesUnderTheBars(t *testing.T) {
+	b := newBox(t)
+	ids := []photo.ID{b.photo("").ID, b.photo("").ID}
+	b.h.App().Post(func() { b.face.OpenStudio(ids...) })
+	b.waitFor(gifttest.ByText("Format"))
+	b.settle()
+
+	stage := b.waitFor(gifttest.ByKey("studio.stage"))
+	if r := stage.Bounds(); r != geom.Rc(0, 0, 1280, 720) {
+		t.Fatalf("das Foto liegt auf %v, erwartet der ganze Bildschirm", r)
+	}
+
+	// Die Bedienung bleibt zwischen den Leisten.
+	if r := b.waitFor(gifttest.ByText("Format")).Bounds(); r.Min.Y < 30 || r.Max.Y > 690 {
+		t.Fatalf("die Gestaltung liegt auf %v, unter einer Leiste", r)
+	}
 }

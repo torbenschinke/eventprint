@@ -77,8 +77,9 @@ func (a *App) studioScreen(ctx *gift.Context, st *states) gift.View {
 	).Gap(14).Align(geom.Center).MinHeight(studioHeader())
 
 	pad := pick(22, 10)
+	// Das weichgezeichnete Foto dahinter ist der Hintergrund der App im
+	// Kiosk, bis unter Statusleiste und Home-Balken; siehe studioBackdrop.
 	return ui.ZStack(
-		xgift.Fill(gift.Component("stage", func(ctx *gift.Context) gift.View { return a.stage(ctx, st, items) })),
 		xgift.Fill(ui.VStack(
 			header,
 			xgift.HStretch(
@@ -88,6 +89,26 @@ func (a *App) studioScreen(ctx *gift.Context, st *states) gift.View {
 			).Gap(pick(18, 10)).Flex(1),
 		).Gap(pick(12, 8)).PaddingInsets(geom.Insets{Left: pad, Right: pad, Top: pick(4, 2), Bottom: pad})),
 	).Flex(1)
+}
+
+// studioBackdrop ist der Hintergrund des Druck-Studios auf dem ganzen
+// Bildschirm, wie auf dem iPad bis unter Statusleiste und Home-Balken: das
+// aktive Foto, weichgezeichnet. Ohne Fotos liegt dort die Farbe des
+// Kiosks.
+func (a *App) studioBackdrop(ctx *gift.Context, st *states) gift.View {
+	ctx.Read(st.fit)
+	ctx.Read(st.selection)
+	if len(a.studio) == 0 {
+		return ui.Box()
+	}
+
+	res := xgift.UseResource[studioData](ctx, "items")
+	res.LoadKeyed(fmt.Sprint(a.studio), func() (studioData, error) {
+		locs, err := a.dev.Photos.Locate(a.dev.Subject(), a.studio...)
+		return studioData{items: locs}, err
+	})
+
+	return a.stage(ctx, st, res.Value().items)
 }
 
 // stage ist der Hintergrund des Studios: das aktive Foto, weichgezeichnet
@@ -108,10 +129,10 @@ func (a *App) stage(ctx *gift.Context, st *states, items []photo.Location) gift.
 	res.LoadKeyed([2]any{path, tone}, func() (*xgift.MemorySource, error) { return wallpaperOf(path, tone), nil })
 
 	if res.Value() == nil {
-		return ui.Box().Background(canvas)
+		return ui.Box().Background(canvas).Key("studio.stage")
 	}
 
-	return ui.Image(res.Value()).Fit(ui.FitCover).Placeholder(canvas)
+	return ui.Image(res.Value()).Fit(ui.FitCover).Placeholder(canvas).Key("studio.stage")
 }
 
 // clearButton ist ein Knopf ohne eigene Fläche, etwa in einer Glaskapsel.

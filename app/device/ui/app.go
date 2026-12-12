@@ -140,9 +140,10 @@ func (a *App) Kiosk(cfg kiosk.Config) kiosk.Config {
 	cfg.Wallpaper = func(ctx *gift.Context, k *kiosk.Kiosk) gift.View { return a.wallpaper(ctx, a.st) }
 	cfg.Apps = []kiosk.App{
 		appLibrary: {Title: txtAppPhotos.String(), Icon: outline.Image, Tint: ui.RGB(0xE8, 0x59, 0x0C), View: a.appView(ui.ColorSurface, a.library)},
-		appStudio:  {Title: txtAppPrint.String(), Icon: outline.Printer, Tint: blue, View: a.appView(ui.ColorClear, a.studioScreen)},
-		appJobs:    {Title: txtAppJobs.String(), Icon: outline.List, Tint: green, View: a.appView(ui.ColorBackground, a.jobsScreen)},
-		appParty:   {Title: txtAppParty.String(), Hidden: true, Dark: true, View: a.appView(kioskBg, a.partyScreen)},
+		appStudio: {Title: txtAppPrint.String(), Icon: outline.Printer, Tint: blue, View: a.appView(ui.ColorClear, a.studioScreen),
+			Backdrop: func(ctx *gift.Context, k *kiosk.Kiosk) gift.View { return a.studioBackdrop(ctx, a.st) }},
+		appJobs:  {Title: txtAppJobs.String(), Icon: outline.List, Tint: green, View: a.appView(ui.ColorBackground, a.jobsScreen)},
+		appParty: {Title: txtAppParty.String(), Hidden: true, Dark: true, View: a.appView(kioskBg, a.partyScreen)},
 	}
 	cfg.Status = a.statusItems
 	cfg.Controls = []kiosk.Control{
