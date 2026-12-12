@@ -69,6 +69,10 @@ var (
 		"Der Drucker ist angehalten. {cause}Die Fotobox gibt ihn in kurzen Abständen selbst wieder frei; nach einem Wechsel geht es mit \"Weiter drucken\" sofort weiter.",
 		"The printer is paused. {cause}The box tries to resume it every few moments; after changing paper or ribbon, “Loaded – Continue Printing” continues right away.")
 
+	statusDetached = text("status.detached",
+		"Der Drucker ist nicht angeschlossen oder ausgeschaltet. Einschalten und USB-Kabel prüfen; danach geht es von selbst weiter.",
+		"The printer is not connected or switched off. Switch it on and check the USB cable; printing then continues by itself.")
+
 	statusRejecting = text("status.rejecting",
 		"Die Warteschlange nimmt keine neuen Aufträge an.",
 		"The queue is not accepting new jobs.")

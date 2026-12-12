@@ -276,3 +276,38 @@ func TestPrinterAttachedReadsSysfs(t *testing.T) {
 		t.Fatal("ohne sysfs darf der Zustand nicht als bekannt gelten")
 	}
 }
+
+// TestDetachedPrinterIsNotReady: Ein ausgeschalteter oder abgezogener
+// Drucker darf nicht als "Bereit" erscheinen, nur weil CUPS es noch nicht
+// gemerkt hat.
+func TestDetachedPrinterIsNotReady(t *testing.T) {
+	status := PrinterStatus{Queue: "CZ01", Exists: true, Enabled: true, Accepting: true, Detached: true}
+
+	if status.OK() {
+		t.Fatal("ein abgezogener Drucker gilt als bereit")
+	}
+
+	if !strings.Contains(status.Problem(), "nicht angeschlossen") {
+		t.Fatalf("Problem = %q", status.Problem())
+	}
+
+	fakeCommand(t, &lpstatExecutable, "echo 'printer CZ01 is idle.  enabled since Sat 12 Dec 2026'")
+
+	old := printerAttached
+	t.Cleanup(func() { printerAttached = old })
+
+	printerAttached = func() (bool, bool) { return false, true }
+	if s := QueryPrinter(context.Background(), "CZ01"); !s.Detached || s.OK() {
+		t.Fatalf("abgezogen nicht erkannt: %+v", s)
+	}
+
+	printerAttached = func() (bool, bool) { return false, false }
+	if s := QueryPrinter(context.Background(), "CZ01"); s.Detached {
+		t.Fatal("ohne sysfs darf nicht auf abgezogen geschlossen werden")
+	}
+
+	printerAttached = func() (bool, bool) { return true, true }
+	if s := QueryPrinter(context.Background(), "CZ01"); !s.OK() {
+		t.Fatalf("angeschlossener Drucker nicht bereit: %+v", s)
+	}
+}

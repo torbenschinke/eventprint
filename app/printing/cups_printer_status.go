@@ -31,6 +31,12 @@ type PrinterStatus struct {
 	// annimmt.
 	Accepting bool
 
+	// Detached ist wahr, wenn der Drucker nachweislich nicht am USB-Bus
+	// hängt – ausgeschaltet oder abgezogen. CUPS merkt das erst beim
+	// nächsten Auftrag; bis Dezember 2026 meldete die Fotobox deshalb
+	// "Bereit" für einen Drucker, der gar nicht da war.
+	Detached bool
+
 	// Message ist die Zustandsmeldung des Geräts, z. B. "Out of paper".
 	Message string
 
@@ -48,7 +54,7 @@ type PrinterStatus struct {
 
 // OK meldet, ob aus Sicht von CUPS alles bereit ist.
 func (s PrinterStatus) OK() bool {
-	return s.Err == nil && s.Exists && s.Enabled && s.Accepting
+	return s.Err == nil && s.Exists && !s.Detached && s.Enabled && s.Accepting
 }
 
 // Problem beschreibt in einem Satz, was der Aufstellung im Weg steht.
@@ -66,6 +72,8 @@ func (s PrinterStatus) ProblemIn(b *i18n.Bundle) string {
 		return statusUnknown.Get(b, i18n.String("err", localerr.Text(s.Err, b)))
 	case !s.Exists:
 		return statusNoQueue.Get(b, i18n.String("queue", s.Queue))
+	case s.Detached:
+		return statusDetached.Get(b)
 	case !s.Enabled:
 		cause := s.cause(b)
 		if cause != "" {
@@ -120,6 +128,10 @@ func QueryPrinter(ctx context.Context, queue string) PrinterStatus {
 	status.Accepting = acceptErr == nil && !isRejecting(string(acceptOut))
 	status.Message = deviceMessage(string(printerOut))
 
+	if present, known := printerAttached(); known && !present {
+		status.Detached = true
+	}
+
 	if status.Exists {
 		if spooled, err := PendingJobs(ctx, queue); err == nil {
 			status.Spooled = spooled
@@ -128,6 +140,9 @@ func QueryPrinter(ctx context.Context, queue string) PrinterStatus {
 
 	return status
 }
+
+// printerAttached ist [PrinterAttached], in Tests ersetzbar.
+var printerAttached = PrinterAttached
 
 // isDisabled erkennt den angehaltenen Zustand.
 //

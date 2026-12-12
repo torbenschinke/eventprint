@@ -230,7 +230,7 @@ func (a *App) loadKiosk(k device.Kiosk) (kioskData, error) {
 	}
 
 	if status, err := a.dev.Printing.Diagnose(subject); err == nil && status.Err == nil && status.Exists {
-		d.paused = !status.Enabled
+		d.paused = !status.Enabled || status.Detached
 	}
 
 	return d, nil
