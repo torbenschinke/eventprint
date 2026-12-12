@@ -20,6 +20,8 @@ import (
 func stubLpstat(t *testing.T, printerOut string, printerExit int, acceptOut string) {
 	t.Helper()
 
+	t.Cleanup(printing.SetPrinterAttachedForTest(true, true))
+
 	dir := t.TempDir()
 	path := filepath.Join(dir, "lpstat")
 

@@ -21,3 +21,13 @@ func SetLpstatExecutableForTest(name string) func() {
 
 	return func() { lpstatExecutable = old }
 }
+
+// SetPrinterAttachedForTest ersetzt die Abfrage des USB-Busses und liefert
+// die Funktion zum Zurückstellen. Ohne das hinge das Ergebnis davon ab, ob am
+// Rechner, auf dem die Tests laufen, gerade ein Drucker steckt.
+func SetPrinterAttachedForTest(present, known bool) func() {
+	old := printerAttached
+	printerAttached = func() (bool, bool) { return present, known }
+
+	return func() { printerAttached = old }
+}
