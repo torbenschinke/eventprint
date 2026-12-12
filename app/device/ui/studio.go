@@ -205,13 +205,15 @@ func (a *App) studioPreview(ctx *gift.Context, st *states) gift.View {
 	ctx.Read(st.selection)
 
 	ids := sheetPhotos(a.studio, layout, active)
-	res := xgift.UseResource[[]byte](ctx, "preview")
-	res.LoadKeyed(fmt.Sprint(layout, ids), func() ([]byte, error) {
-		return a.dev.Printing.Preview(a.dev.Subject(), printing.PreviewCmd{Photos: ids, Layout: layout, MaxEdge: int(900)})
+	// Die Quelle entsteht beim Laden: xgift.Memory rechnet eine Prüfsumme
+	// über das ganze Blatt, und das gehört nicht in jeden Aufbau.
+	res := xgift.UseResource[*xgift.MemorySource](ctx, "preview")
+	res.LoadKeyed(fmt.Sprint(layout, ids), func() (*xgift.MemorySource, error) {
+		return previewSource(a.dev.Printing.Preview(a.dev.Subject(), printing.PreviewCmd{Photos: ids, Layout: layout, MaxEdge: int(900)}))
 	})
 
 	landscape := false
-	if len(res.Value()) > 0 && res.Loaded() {
+	if res.Value() != nil && res.Loaded() {
 		pw, ph := a.studioDims(ids)
 		landscape = previewLandscape(layout, pw, ph)
 	}
@@ -220,8 +222,8 @@ func (a *App) studioPreview(ctx *gift.Context, st *states) gift.View {
 	w, h := pw, ph
 
 	var paper gift.View = ui.Box().Frame(w, h).Background(white)
-	if data := res.Value(); len(data) > 0 {
-		paper = ui.Image(xgift.Memory(data)).Fit(ui.FitContain).Frame(w, h)
+	if src := res.Value(); src != nil {
+		paper = ui.Image(src).Fit(ui.FitContain).Frame(w, h)
 	}
 
 	m := max(layout.Motifs(), 1)
@@ -243,6 +245,16 @@ func (a *App) studioPreview(ctx *gift.Context, st *states) gift.View {
 		glassPill(pick(32, 28), ui.Text(label).FontSize(pick(sizeFootnote, sizeCaption)).Foreground(ui.ColorSecondaryLabel)),
 		fill(),
 	).Gap(pick(18, 8)).Align(geom.Center).Flex(1)
+}
+
+// previewSource macht aus einer gerenderten Vorschau eine Bildquelle, ohne
+// Vorschau keine.
+func previewSource(data []byte, err error) (*xgift.MemorySource, error) {
+	if err != nil || len(data) == 0 {
+		return nil, err
+	}
+
+	return xgift.Memory(data), nil
 }
 
 // studioDims liefert die Maße des ersten Fotos eines Blattes.

@@ -299,9 +299,12 @@ func (a *App) kioskPrintSheet(ctx *gift.Context, st *states) gift.View {
 
 	_ = tick
 
-	preview := xgift.UseResource[[]byte](ctx, "preview")
-	preview.LoadKeyed([3]any{id, tpl, k.Mat}, func() ([]byte, error) {
-		return a.dev.Printing.Preview(a.dev.Subject(), printing.PreviewCmd{Photos: []photo.ID{id}, Layout: tpl.LayoutWithMat(k.Mat), MaxEdge: int(700)})
+	// Die Quelle entsteht beim Laden und nicht bei jedem Aufbau: Der Dialog
+	// liest den Takt, und xgift.Memory rechnet eine Prüfsumme über das
+	// ganze Bild.
+	preview := xgift.UseResource[*xgift.MemorySource](ctx, "preview")
+	preview.LoadKeyed([3]any{id, tpl, k.Mat}, func() (*xgift.MemorySource, error) {
+		return previewSource(a.dev.Printing.Preview(a.dev.Subject(), printing.PreviewCmd{Photos: []photo.ID{id}, Layout: tpl.LayoutWithMat(k.Mat), MaxEdge: int(700)}))
 	})
 
 	// Das Blatt so hoch, wie der Dialog es erlaubt, im Verhältnis 2 : 3.
@@ -309,8 +312,8 @@ func (a *App) kioskPrintSheet(ctx *gift.Context, st *states) gift.View {
 	pw := ph * 2 / 3
 
 	var paper gift.View = ui.Box().Frame(pw, ph).Background(kioskRaised)
-	if data := preview.Value(); len(data) > 0 {
-		paper = ui.Image(xgift.Memory(data)).Fit(ui.FitContain).Frame(pw, ph)
+	if src := preview.Value(); src != nil {
+		paper = ui.Image(src).Fit(ui.FitContain).Frame(pw, ph)
 	}
 
 	touch := func(fn func()) func() {

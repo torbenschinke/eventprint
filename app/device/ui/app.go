@@ -233,6 +233,14 @@ func (a *App) overlay(ctx *gift.Context, k *kiosk.Kiosk) gift.View {
 // Änderung baut neu auf: wenn das Vollbild steht und wenn die Skalierung in
 // den Einstellungen des Kiosks geändert wird.
 func (a *App) Fit(v geom.Size) {
+	// Ein minimiertes Fenster hat keine Fläche. Das ist keine neue
+	// Bemessung: Ohne diese Ausnahme baute die Oberfläche beim Minimieren
+	// und beim Wiederherstellen alles neu auf, und Mediathek und Studio
+	// luden jedes Vorschaubild noch einmal.
+	if v.W <= 0 || v.H <= 0 {
+		return
+	}
+
 	c := isCompact(v)
 	if c == compact && v == viewport {
 		return
