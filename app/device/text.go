@@ -17,8 +17,8 @@ var (
 		"the PIN cannot be derived")
 
 	msgPinLength = localerr.Msg("device.pin.length",
-		"die PIN muss {n} Stellen haben",
-		"the PIN must have {n} digits")
+		"die PIN muss 4 oder 6 Stellen haben",
+		"the PIN must have 4 or 6 digits")
 
 	msgPinDigits = localerr.Msg("device.pin.digits",
 		"die PIN darf nur Ziffern enthalten",
@@ -82,8 +82,8 @@ var (
 		"No Operator PIN")
 
 	checkNoPinDetail = text("check.pin.none.detail",
-		"Den Kiosk beendet dann nur ein Neustart",
-		"Only a restart will end the kiosk")
+		"Ohne sie lässt sich auf der Feier weder Papier wechseln noch die Feier beenden. Festlegen unter Kiosk-Modus › Zugang.",
+		"Without it, you can neither change paper nor end the party. Set it under Kiosk Mode › Access.")
 )
 
 // text meldet einen Text des Geräts auf Deutsch und Englisch an, mit

@@ -3,6 +3,7 @@ package device
 import (
 	"bytes"
 	"crypto/rand"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -13,12 +14,17 @@ import (
 	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
-// PinLength ist die Länge der Betreuer-PIN.
-//
-// Sechs Stellen sind ein Kompromiss: Auf einem Tastenfeld im Halbdunkel ist
-// alles darüber lästig, und darunter wird das Raten selbst mit der Sperre zu
-// billig.
+// PinLength ist die Länge einer Betreuer-PIN, die vor der Wahl zwischen vier
+// und sechs Stellen festgelegt wurde. Ihr Hash trägt keine Stellenzahl.
 const PinLength = 6
+
+// PinLengths sind die erlaubten Längen der Betreuer-PIN.
+//
+// Dieselben wie beim Code des Geräts in den Systemeinstellungen. Wer dort
+// eine vierstellige PIN vergibt, versucht sie auch hier; sie mit "6 Ziffern"
+// abzulehnen, hinterließ eine Feier, an deren Tastenfeld die vertraute PIN
+// nie ankam. Die Sperre nach Fehlversuchen trägt die Last gegen Raten.
+var PinLengths = []int{4, 6}
 
 // PinMaxAttempts ist die Zahl der Fehlversuche vor der ersten Sperre.
 const PinMaxAttempts = 3
@@ -33,10 +39,24 @@ const UnlockTTL = 10 * time.Minute
 type PinHash struct {
 	Salt []byte `json:"salt,omitempty"`
 	Hash []byte `json:"hash,omitempty"`
+
+	// Digits ist die Stellenzahl der PIN. Das Tastenfeld des Kiosks prüft,
+	// sobald so viele Ziffern getippt sind. Null stammt aus einer Fassung,
+	// in der jede PIN [PinLength] Stellen hatte.
+	Digits int `json:"digits,omitempty"`
 }
 
 // Configured meldet, ob eine PIN festgelegt ist.
 func (h PinHash) Configured() bool { return len(h.Salt) > 0 && len(h.Hash) > 0 }
+
+// Length ist die Stellenzahl der PIN; siehe [PinHash.Digits].
+func (h PinHash) Length() int {
+	if h.Digits > 0 {
+		return h.Digits
+	}
+
+	return PinLength
+}
 
 // Matches prüft eine eingegebene PIN.
 func (h PinHash) Matches(pin string) bool {
@@ -58,7 +78,7 @@ func HashPin(pin string) (PinHash, error) {
 		return PinHash{}, localerr.Wrap(err, msgPinDerive)
 	}
 
-	return PinHash{Salt: salt, Hash: derive(pin, salt)}, nil
+	return PinHash{Salt: salt, Hash: derive(pin, salt), Digits: len(pin)}, nil
 }
 
 // derive ist Argon2id mit bescheidenen Parametern: Ein Raspberry Pi soll die
@@ -70,8 +90,8 @@ func derive(pin string, salt []byte) []byte {
 
 // ValidPin prüft die Form einer neuen PIN.
 func ValidPin(pin string) error {
-	if len(pin) != PinLength {
-		return localerr.New(msgPinLength, i18n.Int("n", PinLength))
+	if !slices.Contains(PinLengths, len(pin)) {
+		return localerr.New(msgPinLength)
 	}
 
 	for _, r := range pin {

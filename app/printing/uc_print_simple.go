@@ -15,6 +15,10 @@ type SimpleCmd struct {
 	Photo    photo.ID
 	Template TemplateID
 	Copies   int
+
+	// Mat ist der Rand des Passepartouts, wie ihn die Einstellungen des
+	// Kiosks wählen. Leer ist [DefaultMat].
+	Mat MatWidth
 }
 
 // PrintSimple druckt ein Foto in einem Kiosk-Layout.
@@ -46,7 +50,7 @@ func NewPrintSimple(ctx context.Context, mutex *sync.Mutex, repo Repository, pri
 
 		return enqueueBatch(ctx, mutex, repo, printer, queue, PrintCmd{
 			Photos: []photo.ID{cmd.Photo},
-			Layout: TemplateByID(cmd.Template).ID.Layout(),
+			Layout: TemplateByID(cmd.Template).ID.LayoutWithMat(cmd.Mat),
 			Copies: min(max(cmd.Copies, 1), limit),
 		})
 	}

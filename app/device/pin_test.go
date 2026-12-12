@@ -20,7 +20,7 @@ func TestSetPinValidation(t *testing.T) {
 	f := newFixture(t)
 	setPin := NewSetPin(f.mutex, f.settings)
 
-	for _, pin := range []string{"", "12345", "1234567", "12a456", "12 456", "-12345", "000000", "999999", "１２３４５６"} {
+	for _, pin := range []string{"", "123", "12345", "1234567", "12a456", "12 456", "-12345", "000000", "999999", "1111", "１２３４５６"} {
 		if err := setPin(owner(), pin); err == nil {
 			t.Errorf("pin %q must be rejected", pin)
 		}

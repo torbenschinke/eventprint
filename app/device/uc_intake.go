@@ -79,7 +79,15 @@ func NewIntake(settings SettingsStore, kiosk KioskStore, importPhoto photo.Impor
 			tpl = s.KioskDefault
 		}
 
-		if _, err := print(permission.SU(), printing.SimpleCmd{Photo: p.ID, Template: tpl, Copies: 1}); err != nil {
+		// Der Rand stammt aus dem Start der Feier, wie die Vorschau am Kiosk
+		// ihn zeigt; eine Feier aus einer älteren Fassung nimmt den der
+		// Einstellungen.
+		mat := k.Mat
+		if mat == "" {
+			mat = s.KioskMat
+		}
+
+		if _, err := print(permission.SU(), printing.SimpleCmd{Photo: p.ID, Template: tpl, Copies: 1, Mat: mat}); err != nil {
 			return IntakeResult{Photo: p}, fmt.Errorf("cannot print incoming photo: %w", err)
 		}
 

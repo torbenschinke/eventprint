@@ -24,11 +24,11 @@ func TestCheckSpeaksTheDeviceLanguage(t *testing.T) {
 	}
 
 	pin := r.Checks[len(r.Checks)-1]
-	if pin.Title != "Keine Betreuer-PIN" || pin.Detail != "Den Kiosk beendet dann nur ein Neustart" {
+	if pin.Title != "Keine Betreuer-PIN" || pin.Detail != "Ohne sie lässt sich auf der Feier weder Papier wechseln noch die Feier beenden. Festlegen unter Kiosk-Modus › Zugang." {
 		t.Fatalf("deutsch: %q / %q", pin.Title, pin.Detail)
 	}
 
-	if got := pin.TitleIn(en) + " / " + pin.DetailIn(en); got != "No Operator PIN / Only a restart will end the kiosk" {
+	if got := pin.TitleIn(en) + " / " + pin.DetailIn(en); got != "No Operator PIN / Without it, you can neither change paper nor end the party. Set it under Kiosk Mode › Access." {
 		t.Errorf("englisch: %q", got)
 	}
 

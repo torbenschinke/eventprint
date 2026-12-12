@@ -14,8 +14,9 @@ type Layout struct {
 	// Galerie.
 	Frame FrameColor `json:"frame,omitempty"`
 
-	// Mat ist die Breite des Passepartout-Randes. Leer ist 1 cm, der Rand
-	// der Kiosk-Layouts, den Gäste kennen.
+	// Mat ist die Breite des Passepartout-Randes. Leer ist 1 cm: So wurden
+	// Aufträge gedruckt, bevor es die Wahl gab. Neue Blätter beginnen mit
+	// [DefaultMat].
 	Mat MatWidth `json:"mat,omitempty"`
 
 	Filter Filter `json:"filter,omitempty"`
@@ -75,6 +76,11 @@ const (
 	MatMedium MatWidth = "7.5mm"
 	MatNarrow MatWidth = "5mm"
 )
+
+// DefaultMat ist der Rand, mit dem jedes neue Passepartout beginnt, im
+// Druck-Studio wie im Kiosk. Ein Zentimeter nimmt auf 10 × 15 cm viel vom
+// Motiv weg; ein halber wirkt ruhiger und lässt den Gästen mehr Bild.
+const DefaultMat = MatNarrow
 
 // Dots ist die Randbreite in Rasterpunkten. Ein unbekannter Wert ist 1 cm.
 func (m MatWidth) Dots() int {
@@ -201,6 +207,7 @@ func DefaultLayout() Layout {
 		Format:      FormatSingle,
 		Design:      DesignBorderless,
 		Frame:       FrameWhite,
+		Mat:         DefaultMat,
 		Filter:      FilterOriginal,
 		CaptionFont: FontClassic,
 		Finish:      FinishGlossy,
@@ -295,6 +302,25 @@ func (t TemplateID) Layout() Layout {
 	}
 
 	return l
+}
+
+// LayoutWithMat ist [TemplateID.Layout] mit dem Rand, den die Einstellungen
+// des Kiosks für das Passepartout wählen. Ein leerer oder unbekannter Wert
+// ist [DefaultMat].
+func (t TemplateID) LayoutWithMat(m MatWidth) Layout {
+	l := t.Layout()
+	l.Mat = KioskMat(m)
+
+	return l
+}
+
+// KioskMat ist m, wenn es eine der Randbreiten ist, sonst [DefaultMat].
+func KioskMat(m MatWidth) MatWidth {
+	if known(Mats(), m) {
+		return m
+	}
+
+	return DefaultMat
 }
 
 func known[T ~string](choices []Choice[T], v T) bool {

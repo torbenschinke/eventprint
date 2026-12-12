@@ -147,12 +147,16 @@ var (
 	txtSetGuestLayouts = str("settings.kiosk.layouts", "Layouts für Gäste", "Layouts for Guests")
 	txtSetLayoutPreset = str("settings.kiosk.layouts.default", "Vorgabe ohne Wahl", "Default Layout")
 	txtSetMaxCopies    = str("settings.kiosk.copies", "Höchstens je Foto", "Max Copies per Photo")
+	txtSetKioskMat     = str("settings.kiosk.mat", "Rand des Passepartouts", "Border Width")
 	txtSetAccess       = str("settings.kiosk.access", "ZUGANG", "ACCESS")
 	txtSetOperatorPin  = str("settings.kiosk.pin", "Betreuer-PIN", "Operator PIN")
 	txtSetNewPin       = str("settings.kiosk.pin.new", "Neue PIN", "New PIN")
-	txtSetPinHint      = str("settings.kiosk.pin.hint", "6 Ziffern", "6 digits")
+	txtSetPinHint      = str("settings.kiosk.pin.hint", "4 oder 6 Ziffern", "4 or 6 digits")
 	txtSetPinApply     = str("settings.kiosk.pin.apply", "Festlegen", "Set")
 	txtSetPinSaved     = str("settings.kiosk.pin.saved", "PIN festgelegt.", "PIN set.")
+	txtSetPinFootnote  = str("settings.kiosk.pin.footnote",
+		"Die Betreuer-PIN gilt auf der Feier: für „Betreuung“ und „Feier beenden“ im Kontrollzentrum. Sie ist nicht der Code des Geräts aus den Systemeinstellungen, der im Heimbetrieb die Einstellungen sperrt. Wer beide gleich wählt, muss sich nur eine merken.",
+		"The operator PIN applies during the party: for “Operator” and “End Party” in Control Center. It is not the device passcode from the system settings, which locks the settings in normal use. Choose the same for both and there is only one to remember.")
 	// txtSetKioskFooter nennt die Knöpfe des Kontrollzentrums beim Namen;
 	// er muss zu deren Texten passen.
 	txtSetKioskFooter = str("settings.kiosk.footer",

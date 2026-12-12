@@ -8,8 +8,9 @@ const (
 	// Seitenverhältnis des Papiers beschnitten, es bleibt kein weißer Rand.
 	TemplateFull TemplateID = "full"
 
-	// TemplatePassepartout setzt das Motiv in einen weißen Rahmen von 1 cm,
-	// auf allen vier Seiten exakt gleich breit.
+	// TemplatePassepartout setzt das Motiv in einen weißen Rahmen, auf allen
+	// vier Seiten exakt gleich breit. Die Breite wählen die Einstellungen
+	// des Kiosks, voreingestellt sind 5 mm; siehe [DefaultMat].
 	//
 	// Anders als die übrigen Layouts hat der Rahmen Vorrang vor dem Motiv:
 	// Passt das Seitenverhältnis nicht, wird das Bild beschnitten, statt den
@@ -42,7 +43,7 @@ func Templates() []Template {
 		{
 			ID:          TemplatePassepartout,
 			Name:        "Passepartout",
-			Description: "Das Bild sitzt in einem weißen Rahmen. Der Rand ist überall 1 cm breit. Dafür wird das Bild an den Kanten etwas beschnitten.",
+			Description: "Das Bild sitzt in einem weißen Rahmen, der überall gleich breit ist. Dafür wird das Bild an den Kanten etwas beschnitten.",
 		},
 		{
 			ID:          TemplatePolaroid,

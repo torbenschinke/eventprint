@@ -37,11 +37,20 @@ type kioskData struct {
 // Kontrollzentrum bietet nur "Betreuung" und "Feier beenden", und beides
 // fragt nach der Betreuer-PIN, die eventprint selbst prüft. Sie schaltet
 // zugleich die Rechte der Betreuung frei.
+//
+// Das Tastenfeld prüft, sobald so viele Ziffern getippt sind, wie die PIN
+// hat. Mit fester Länge wartete es bei einer vierstelligen PIN auf zwei
+// Ziffern, die nie kamen.
 func (a *App) guided() kiosk.GuidedAccess {
+	digits := device.PinLength
+	if k, err := a.dev.Device.CurrentKiosk(a.dev.Subject()); err == nil {
+		digits = k.PinLength()
+	}
+
 	return kiosk.GuidedAccess{
 		StatusBar: true,
 		End:       txtKioskEndParty.String(),
-		Digits:    device.PinLength,
+		Digits:    digits,
 		Unlock:    func(code string) error { return a.dev.Device.Unlock(a.dev.Subject(), code) },
 		Ended:     a.partyEnded,
 	}
@@ -273,8 +282,8 @@ func (a *App) kioskPrintSheet(ctx *gift.Context, st *states) gift.View {
 	_ = tick
 
 	preview := xgift.UseResource[[]byte](ctx, "preview")
-	preview.LoadKeyed([2]any{id, tpl}, func() ([]byte, error) {
-		return a.dev.Printing.Preview(a.dev.Subject(), printing.PreviewCmd{Photos: []photo.ID{id}, Layout: tpl.Layout(), MaxEdge: int(700)})
+	preview.LoadKeyed([3]any{id, tpl, k.Mat}, func() ([]byte, error) {
+		return a.dev.Printing.Preview(a.dev.Subject(), printing.PreviewCmd{Photos: []photo.ID{id}, Layout: tpl.LayoutWithMat(k.Mat), MaxEdge: int(700)})
 	})
 
 	// Das Blatt so hoch, wie der Dialog es erlaubt, im Verhältnis 2 : 3.
@@ -331,7 +340,7 @@ func (a *App) kioskPrintSheet(ctx *gift.Context, st *states) gift.View {
 			ui.HStack(
 				tinted(tr(txtCancel), white, func() { a.dismissSheet() }).Flex(1),
 				filled(tr(txtKioskPrint), ui.ColorAccent, ink, func() {
-					_, err := a.dev.Printing.PrintSimple(a.dev.Subject(), printing.SimpleCmd{Photo: id, Template: tpl, Copies: copies})
+					_, err := a.dev.Printing.PrintSimple(a.dev.Subject(), printing.SimpleCmd{Photo: id, Template: tpl, Copies: copies, Mat: k.Mat})
 					if a.fail(err) {
 						return
 					}

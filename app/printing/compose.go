@@ -215,7 +215,7 @@ func Compose(s Sheet, raster Raster, opts RenderOptions) *image.RGBA {
 // Das Polaroid ist hochkant und sein Fenster fast quadratisch. Eine Gruppe
 // nebeneinander auf einem Querformatfoto passt dort nicht hinein; der
 // Ausschnitt schnitt dann die Gesichter am Rand ab, und genau das hat Gäste
-// verärgert. Das Passepartout mit seinem Rand von 1 cm legt das Papier in die
+// verärgert. Das Passepartout mit seinem gleichmäßigen Rand legt das Papier in die
 // Lage des Motivs und zeigt alle. Die Vorschau entsteht mit demselben
 // Renderer, der Gast sieht den Wechsel also, bevor er druckt.
 //

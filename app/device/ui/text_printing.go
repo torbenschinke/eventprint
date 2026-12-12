@@ -92,8 +92,8 @@ func catalogTexts() (names, hints, descriptions map[any]i18n.StrHnd) {
 		"Borderless across the whole sheet. The edges of the photo are cropped to fit.")
 	name(printing.TemplatePassepartout, "Passepartout", "Border")
 	description(printing.TemplatePassepartout,
-		"Das Bild sitzt in einem weißen Rahmen. Der Rand ist überall 1 cm breit. Dafür wird das Bild an den Kanten etwas beschnitten.",
-		"The photo sits in a white frame, 1 cm wide on every side. To fit, the photo is cropped slightly at the edges.")
+		"Das Bild sitzt in einem weißen Rahmen, der überall gleich breit ist. Dafür wird das Bild an den Kanten etwas beschnitten.",
+		"The photo sits in a white frame, equally wide on every side. To fit, the photo is cropped slightly at the edges.")
 	name(printing.TemplatePolaroid, "Polaroid", "Polaroid")
 	description(printing.TemplatePolaroid,
 		"Sofortbild-Look mit breitem weißem Steg unten – Platz für einen Gruß.",

@@ -27,6 +27,25 @@ type Kiosk struct {
 	Accent    string                `json:"accent"`
 	Layouts   []printing.TemplateID `json:"layouts"`
 	MaxCopies int                   `json:"maxCopies"`
+
+	// Mat ist der Rand des Passepartouts. Leer, aus einer älteren Fassung,
+	// ist [printing.DefaultMat].
+	Mat printing.MatWidth `json:"mat,omitempty"`
+
+	// PinDigits ist die Stellenzahl der Betreuer-PIN, nach der das
+	// Tastenfeld der Feier prüft. Die PIN selbst gehört nicht hierher,
+	// ändern lässt sie sich während der Feier nicht. Null ist
+	// [PinLength].
+	PinDigits int `json:"pinDigits,omitempty"`
+}
+
+// PinLength ist die Stellenzahl, nach der das Tastenfeld der Feier prüft.
+func (k Kiosk) PinLength() int {
+	if k.PinDigits > 0 {
+		return k.PinDigits
+	}
+
+	return PinLength
 }
 
 // Active meldet, ob eine Feier läuft.
@@ -55,6 +74,9 @@ type Settings struct {
 
 	// MaxCopies begrenzt, wie oft ein Gast ein Foto auf einmal druckt.
 	MaxCopies int `json:"maxCopies,omitempty"`
+
+	// KioskMat ist der Rand des Passepartouts im Kiosk.
+	KioskMat printing.MatWidth `json:"kioskMat,omitempty"`
 
 	// PrintUploads druckt Handy-Uploads im Kiosk sofort.
 	PrintUploads bool `json:"printUploads"`
@@ -113,6 +135,7 @@ func DefaultSettings() Settings {
 		KioskLayouts:  []printing.TemplateID{printing.TemplateFull, printing.TemplatePassepartout, printing.TemplatePolaroid},
 		KioskDefault:  printing.TemplatePolaroid,
 		MaxCopies:     2,
+		KioskMat:      printing.DefaultMat,
 		PrintUploads:  true,
 		PrintCamera:   true,
 		PaperCapacity: 50,
@@ -140,6 +163,8 @@ func (s Settings) Normalized() Settings {
 	if s.MaxCopies <= 0 {
 		s.MaxCopies = d.MaxCopies
 	}
+
+	s.KioskMat = printing.KioskMat(s.KioskMat)
 
 	if s.PaperCapacity <= 0 {
 		s.PaperCapacity = d.PaperCapacity

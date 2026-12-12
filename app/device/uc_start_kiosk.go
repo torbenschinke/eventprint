@@ -8,6 +8,7 @@ import (
 	"go.wdy.de/nago/application/permission"
 
 	"github.com/torbenschinke/eventprint/app/photo"
+	"github.com/torbenschinke/eventprint/app/printing"
 	"github.com/torbenschinke/eventprint/pkg/localerr"
 )
 
@@ -68,6 +69,10 @@ func NewStartKiosk(mutex *sync.Mutex, settings SettingsStore, kiosk KioskStore, 
 		}
 
 		k.Accent, k.Layouts, k.MaxCopies = saved.Accent, saved.KioskLayouts, saved.MaxCopies
+		k.Mat = printing.KioskMat(saved.KioskMat)
+		if saved.Pin.Configured() {
+			k.PinDigits = saved.Pin.Length()
+		}
 
 		if err := kiosk.Save(k); err != nil {
 			return Kiosk{}, err

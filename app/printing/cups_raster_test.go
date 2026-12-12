@@ -195,9 +195,9 @@ func TestValidateCZ01RasterRejectsCorruptHeader(t *testing.T) {
 
 func TestTemplatesUseVisibleMediaPixels(t *testing.T) {
 	// Sichtbare Fläche 1200x1800, mittig im Raster 1266x1836, also ab (33,18).
-	// Dazu 118 Punkte Passepartout auf jeder Seite.
-	passepartout := renderTemplate(solidImage(1080, 1680, color.Black), TemplatePassepartout, NativeRaster4x6, RenderOptions{})
-	assertTransition(t, passepartout, 151, 136, 1115, 1700)
+	// Dazu 59 Punkte Passepartout (5 mm, die Vorgabe) auf jeder Seite.
+	passepartout := renderTemplate(solidImage(1082, 1682, color.Black), TemplatePassepartout, NativeRaster4x6, RenderOptions{})
+	assertTransition(t, passepartout, 92, 77, 1174, 1759)
 
 	polaroid := renderTemplate(solidImage(1056, 1464, color.Black), TemplatePolaroid, NativeRaster4x6, RenderOptions{})
 	assertTransition(t, polaroid, 105, 90, 1161, 1554)
@@ -259,9 +259,10 @@ func TestPassepartoutHasEqualMarginOnAllSides(t *testing.T) {
 				"unten":  visible.Max.Y - motif.Max.Y,
 			}
 
+			want := DefaultMat.Dots()
 			for side, got := range margins {
-				if got != PassepartoutMargin {
-					t.Errorf("Rand %s = %d, erwartet %d – der Rahmen muss ringsum gleich breit sein", side, got, PassepartoutMargin)
+				if got != want {
+					t.Errorf("Rand %s = %d, erwartet %d – der Rahmen muss ringsum gleich breit sein", side, got, want)
 				}
 			}
 		})

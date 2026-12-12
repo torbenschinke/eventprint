@@ -451,6 +451,13 @@ func (a *App) kioskSettings(ctx *gift.Context, st *states, s device.Settings, sa
 		}))
 	}
 
+	mats := []gift.View{}
+	for _, m := range printing.Mats() {
+		mats = append(mats, xgift.Chip(choiceName(m), s.KioskMat == m.ID, sizeSubhead, blue, func() {
+			save(func(s *device.Settings) { s.KioskMat = m.ID })
+		}))
+	}
+
 	pinState := tr(txtSetPinUnset)
 	if s.Pin.Configured() {
 		pinState = tr(txtSetPinIsSet)
@@ -478,6 +485,7 @@ func (a *App) kioskSettings(ctx *gift.Context, st *states, s device.Settings, sa
 			ui.Row(tr(txtSetPrintCamera)).Accessory(ui.Toggle(s.PrintCamera, func(v bool) { save(func(s *device.Settings) { s.PrintCamera = v }) })),
 			chipRow(tr(txtSetGuestLayouts), layoutChips),
 			chipRow(tr(txtSetLayoutPreset), defaultChips),
+			chipRow(tr(txtSetKioskMat), mats),
 			ui.Row(tr(txtSetMaxCopies)).Accessory(xgift.Stepper(s.MaxCopies, 1, 5, sizeBody, func(v int) { save(func(s *device.Settings) { s.MaxCopies = v }) })),
 		),
 		section(tr(txtSetAccess),
@@ -493,6 +501,7 @@ func (a *App) kioskSettings(ctx *gift.Context, st *states, s device.Settings, sa
 				}),
 			).Gap(10).Align(geom.Center)),
 		),
+		muted(tr(txtSetPinFootnote), sizeFootnote).MaxLines(4).PaddingInsets(geom.Insets{Left: 16}),
 		muted(tr(txtSetKioskFooter), sizeFootnote).MaxLines(4).PaddingInsets(geom.Insets{Left: 16}),
 	).Gap(18)
 }

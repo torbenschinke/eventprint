@@ -323,6 +323,7 @@ func TestComposeMatteHasUniformBorder(t *testing.T) {
 		for name, img := range map[string]image.Image{"hochkant": solid(400, 600, blue), "quer": solid(600, 400, blue)} {
 			l := layoutOf(printing.FormatSingle, printing.DesignMatte)
 			l.Frame = frame
+			l.Mat = printing.MatWide
 
 			canvas := compose(l, img)
 			v := visibleArea(canvas.Bounds().Dx() > canvas.Bounds().Dy())
@@ -603,7 +604,10 @@ func TestLayoutNormalized(t *testing.T) {
 		FaceCrop:    false,
 	}
 
+	// Ein Auftrag ohne Randbreite stammt aus der Zeit vor der Wahl und
+	// bleibt bei 1 cm; nur neue Blätter beginnen mit 5 mm.
 	d := printing.DefaultLayout()
+	d.Mat = ""
 	want := d
 	want.Caption = "Anna & Ben"
 	want.DateStamp = true
@@ -757,4 +761,24 @@ func TestPolaroidFallsBackWhenFacesDoNotFit(t *testing.T) {
 	}
 
 	spec.Verified(t, druck.RDruckGestaltung, druck.RDruckKiosk)
+}
+
+// TestDefaultMat: Neue Passepartouts beginnen mit 5 mm, im Druck-Studio wie
+// im Kiosk. Ein unbekannter Rand aus den Einstellungen ist ebenfalls 5 mm.
+func TestDefaultMat(t *testing.T) {
+	if got := printing.DefaultLayout().Mat; got != printing.MatNarrow {
+		t.Fatalf("DefaultLayout().Mat = %q, want 5mm", got)
+	}
+
+	if got := printing.TemplatePassepartout.Layout().Mat.Dots(); got != 59 {
+		t.Fatalf("kiosk passepartout = %d dots, want 59", got)
+	}
+
+	if got := printing.TemplatePassepartout.LayoutWithMat(printing.MatWide).Mat; got != printing.MatWide {
+		t.Fatalf("LayoutWithMat(10mm) = %q", got)
+	}
+
+	if got := printing.TemplatePassepartout.LayoutWithMat("3mm").Mat; got != printing.DefaultMat {
+		t.Fatalf("LayoutWithMat(unknown) = %q, want default", got)
+	}
 }
