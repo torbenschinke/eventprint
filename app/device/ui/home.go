@@ -129,8 +129,8 @@ func (a *App) homeScreen(ctx *gift.Context, st *states) gift.View {
 
 	widgets := xgift.HStretch(
 		xgift.Fill(a.inboxWidget(st, d, inbox)).Width(inbox),
-		xgift.Fill(a.printerWidget(st, d)).Flex(0.8),
-		xgift.Fill(a.phoneWidget(d)).Flex(1.2),
+		xgift.Fill(a.printerWidget(st, d)).Flex(pick(0.8, 0.7)),
+		xgift.Fill(a.phoneWidget(d)).Flex(pick(1.2, 1.3)),
 	).Gap(gap).Flex(1)
 
 	return ui.VStack(
@@ -269,30 +269,41 @@ func (a *App) printerWidget(st *states, d homeData) gift.View {
 }
 
 func (a *App) phoneWidget(d homeData) gift.View {
-	edge := pick(150, clamp(vh()*0.2, 64, 120))
+	header := caps(pick2(tr(txtHomePhoneHeader), tr(txtHomePhoneHeaderShort)))
 
+	// Ohne Upload-Dienst gibt es keinen Code; dann steht dort, warum, als
+	// Text in voller Breite statt gequetscht neben einem Quadrat.
+	if d.address.URL == "" {
+		hint := trv(txtHomePhoneSetup, i18n.String("problem", orDash(d.address.ProblemIn(ui.Texts()))))
+
+		return glassCard(
+			header,
+			ui.VStack(muted(hint, pick(sizeSubhead, sizeFootnote)).MaxLines(6)).Align(geom.Center).Flex(1),
+		).Flex(1)
+	}
+
+	// Neben dem großen Code ist die Spalte schmal; unter 1200 Punkten Breite
+	// passt dort nur der kurze Hinweis.
 	hint := tr(txtHomePhoneHint)
-	if compact {
+	if compact || vw() < 1200 {
 		hint = tr(txtHomePhoneHintShort)
 	}
 
-	// Ohne Upload-Dienst gibt es keinen Code; dann steht dort, warum, als
-	// Text in voller Breite statt gequetscht in einem Quadrat. Der Code liegt
-	// auf einer weißen Karte, damit jede Kamera ihn auf dem Glas findet.
-	var code gift.View = ui.Box().Frame(0, 0)
-	if d.address.URL != "" {
-		code = ui.VStack(xgift.QRCode(d.address.URL, edge-pick(24, 14))).
-			Padding(pick(12, 7)).Background(white).CornerRadius(pick(20, 14))
-	} else {
-		hint = trv(txtHomePhoneSetup, i18n.String("problem", orDash(d.address.ProblemIn(ui.Texts()))))
-	}
+	// Der Code ist so groß, wie die Karte hoch ist, und lässt rechts nur
+	// eine schmale Spalte für Überschrift und Hinweis: Auf dem 7-Zoll-Panel
+	// muss ihn ein Handy aus einer Armlänge finden. Seine Ruhezone ist weiß
+	// und Teil des Bildes, darum liegt er ohne weitere Karte auf dem Glas.
+	gap := pick(18, 10)
+	text := ui.VStack(
+		header,
+		muted(hint, pick(sizeSubhead, sizeFootnote)).MaxLines(10),
+	).Gap(pick(12, 8)).Align(geom.Leading).Flex(1)
 
 	return glassCard(
-		caps(pick2(tr(txtHomePhoneHeader), tr(txtHomePhoneHeaderShort))),
-		ui.HStack(
-			code,
-			muted(hint, pick(sizeSubhead, sizeFootnote)).MaxLines(6).Flex(1),
-		).Gap(gapIf(d.address.URL != "", pick(18, 10))).Align(geom.Center).Flex(1),
+		xgift.HStretch(
+			xgift.Square(xgift.QRCodeFill(d.address.URL, pick(16, 10))).Reserve(pick(120, 80)).MinShare(0.55),
+			text,
+		).Gap(gap).Flex(1),
 	).Flex(1)
 }
 
@@ -326,15 +337,6 @@ func thumb(path string, edge float32) ui.ImageView {
 		CornerRadius(edge / 12).
 		Clip(true).
 		Placeholder(ui.Fade(ui.ColorLabel, 0.08))
-}
-
-// gapIf ist gap, wenn es etwas zu trennen gibt, sonst 0.
-func gapIf(cond bool, gap float32) float32 {
-	if cond {
-		return gap
-	}
-
-	return 0
 }
 
 func orDash(s string) string {

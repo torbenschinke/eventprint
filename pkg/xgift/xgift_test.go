@@ -74,6 +74,25 @@ func TestFillAndStretchSpanTheScreen(t *testing.T) {
 	}
 }
 
+// TestSquareTakesTheHeightOfTheRow: Ein QR-Code neben Text ist so groß, wie
+// die Zeile hoch ist, solange daneben die Reserve frei bleibt; sonst so breit,
+// wie die Reserve es zulässt, aber nie schmaler als sein Anteil.
+func TestSquareTakesTheHeightOfTheRow(t *testing.T) {
+	row := func(w, h float32, sq SquareView) *gifttest.Harness {
+		return gifttest.New(t, gifttest.Options{
+			Size: geom.Sz(w, h),
+			Font: ui.MustFont(ui.FontQuery{Family: inter.Family}),
+			View: HStretch(sq, ui.Box().Flex(1).Key("text")),
+		})
+	}
+
+	code := ui.Box().Key("code")
+
+	row(400, 150, Square(code).Reserve(100)).Find(gifttest.ByKey("code")).AssertSize(geom.Sz(150, 150))
+	row(200, 150, Square(code).Reserve(100)).Find(gifttest.ByKey("code")).AssertSize(geom.Sz(100, 100))
+	row(200, 150, Square(code).Reserve(100).MinShare(0.6)).Find(gifttest.ByKey("code")).AssertSize(geom.Sz(120, 120))
+}
+
 func TestResourceDropsStaleAnswers(t *testing.T) {
 	var res *Resource[int]
 	h := gifttest.New(t, gifttest.Options{Root: func(ctx *gift.Context) gift.View {

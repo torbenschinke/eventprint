@@ -79,3 +79,20 @@ func QRCode(text string, edge float32) gift.View {
 		Clip(true).
 		Label("QR-Code")
 }
+
+// QRCodeFill zeigt text als QR-Code, der den Platz ausfüllt, den sein
+// Eltern-Element vorgibt, etwa ein [Square]. Die Ruhezone hat das Bild selbst;
+// eine weiße Fläche darum braucht es nicht.
+func QRCodeFill(text string, radius float32) gift.View {
+	src := QRSource(text)
+	if src == nil {
+		return ui.Box().Background(ui.ColorSeparator).CornerRadius(radius)
+	}
+
+	return ui.Image(src).
+		Fit(ui.FitContain).
+		Background(ui.OpaqueWhite).
+		CornerRadius(radius).
+		Clip(true).
+		Label("QR-Code")
+}
