@@ -62,8 +62,8 @@ github.com/wagslane/go-password-validator v0.3.0 h1:vfxOPzGHkz5S146HDpavl0cw1DSV
 github.com/wagslane/go-password-validator v0.3.0/go.mod h1:TI1XJ6T5fRdRnHqHt14pvy1tNVnrwe7m3/f1f2fDphQ=
 github.com/worldiety/enum v0.0.0-20250415071812-195794096336 h1:5GA/jISeRFoiVDYuxFVHZifGdKM7LX9Qb1Uhit8BdLY=
 github.com/worldiety/enum v0.0.0-20250415071812-195794096336/go.mod h1:0uP0UsAlDy6HB1ZaikFmvMHbrp+ZajhhsOBgzUg0KPY=
-github.com/worldiety/gift v0.0.0-20261212171044-b6f244cd7cb0 h1:gSS1cBKrvT91yjn16YhOQoYHFWAdeQ3ZadxQ8msvoPQ=
-github.com/worldiety/gift v0.0.0-20261212171044-b6f244cd7cb0/go.mod h1:sWgdkbN8fzKw86CnY3FLFiawoTt0OR7SCtfQXFgu9/c=
+github.com/worldiety/gift v0.0.0-20261212180533-0fb3edda3ec4 h1:ciR+dzPgmniZr+0KXYAYFH22frnV5CgK3bfKO17h4ro=
+github.com/worldiety/gift v0.0.0-20261212180533-0fb3edda3ec4/go.mod h1:sWgdkbN8fzKw86CnY3FLFiawoTt0OR7SCtfQXFgu9/c=
 github.com/worldiety/i18n v0.0.0-20260303170444-ecc6fa6bdd7a h1:ju7yGsCBtfAIp2Lpi6LLcGQQ4sgZFg+tzMje1yQLSsI=
 github.com/worldiety/i18n v0.0.0-20260303170444-ecc6fa6bdd7a/go.mod h1:5aJpAfnGu9d91kIZyuJenwlHj97wD00IZ8y1CtRLfhQ=
 github.com/worldiety/material-color-utilities v0.0.0-20250324124753-a84b74640c16 h1:9E5bS0EtiWaNaxsjxZtXFQcC95wgjAv6K27qaDhPaJs=
